@@ -307,6 +307,40 @@ local function toAuction(loc)
     if f and f.SetPostItem and f:IsShown() then f:SetPostItem(loc) end    -- Blizzard's AH
 end
 
+-- Bind guard. While the game asks "bind it to you?" (equipping a bind-on-equip item), WoW holds the item ON THE
+-- CURSOR (Blizzard's own CURSOR_CHANGED handler closes the question once the cursor is empty). A stray left-click
+-- then either asks to destroy it (one "Yes" for a green) or swaps it into another bag slot. The user, 2026-11-28:
+-- "if an accidental left click happens, someone could delete the item". So while that question is open:
+--   * the game asking to destroy the cursor item -> it goes back to its slot instead (the delete question closes
+--     itself once the cursor is empty: DELETE_ITEM's OnUpdate);
+--   * a left-click on a bag slot -> the item goes back to its slot instead of swapping (CreateItemButton below).
+-- Either way the equip is cancelled; right-click it again to equip.
+local bindAsking = false
+local bindGuard = CreateFrame("Frame")
+for _, ev in ipairs({ "EQUIP_BIND_CONFIRM", "EQUIP_BIND_TRADEABLE_CONFIRM", "EQUIP_BIND_REFUNDABLE_CONFIRM",
+                      "AUTOEQUIP_BIND_CONFIRM", "DELETE_ITEM_CONFIRM", "CURSOR_CHANGED", "PLAYER_EQUIPMENT_CHANGED" }) do
+    pcall(bindGuard.RegisterEvent, bindGuard, ev)   -- not every event exists on every client
+end
+local function putBack(why)
+    local name = C_Cursor and C_Cursor.GetCursorItem and C_Cursor.GetCursorItem()
+    local link = name and C_Item.GetItemLink and C_Item.GetItemLink(name)
+    ClearCursor()   -- the item goes back to the slot it came from
+    bindAsking = false
+    print(VB.C_CYAN .. "[VoidBags]|r Put " .. (link or "it") .. " back in your bag (" .. why
+        .. "). Right-click it again to equip it.")
+end
+bindGuard:SetScript("OnEvent", function(_, ev)
+    if ev == "CURSOR_CHANGED" or ev == "PLAYER_EQUIPMENT_CHANGED" then
+        if not CursorHasItem() then bindAsking = false end
+    elseif ev == "DELETE_ITEM_CONFIRM" then
+        if bindAsking and CursorHasItem() then putBack("you clicked off it while the game asked to bind it") end
+    else
+        bindAsking = true
+    end
+end)
+function VB.BindAsking() return bindAsking and CursorHasItem() end
+VB.BindPutBack = putBack
+
 local function CreateItemButton(parent, bag, slot)
     btnCounter = btnCounter + 1
     local size = VB:GetConfig("iconSize")
@@ -464,6 +498,11 @@ local function CreateItemButton(parent, bag, slot)
     -- click (set in PreClick, out of combat only); the Lua handler below then stays out.
     btn:SetScript("PreClick", function(self, button)
         self._targetUse = nil
+        -- Was an item on the cursor BEFORE this click? The secure /use of a bind-on-equip item puts it on the
+        -- cursor while the game asks "bind it to you?"; the drop-it-here below then put it back, which closed the
+        -- question and cancelled the equip (CurseForge report 2026-11-28; VoidDev BindProbe: PickupContainerItem ->
+        -- CURSOR_CHANGED -> StaticPopup_Hide("EQUIP_BIND") -> CancelPendingEquip).
+        self._cursorHad = CursorHasItem()
         -- At the auction house a plain right-click puts the item up for sale (never uses it): the secure /use is off
         -- for this one click, OnClick hands it over, PostClick turns /use back on. In combat the attribute can't
         -- change, but no AH is usable in combat either.
@@ -474,6 +513,16 @@ local function CreateItemButton(parent, bag, slot)
                 self._ahPost = loc
             end
             return
+        end
+        -- At the bank a plain right-click puts the item in the open bank tab (bank or warband), never equips it:
+        -- the secure /use is off for this one click, OnClick deposits, PostClick turns /use back on.
+        if button == "RightButton" and not IsModifiedClick() and not InCombatLockdown() and VB.BankDepositType then
+            local bankType = VB.BankDepositType()
+            if bankType then
+                self:SetAttribute("type2", nil)
+                self._bankDeposit = bankType
+                return
+            end
         end
         -- A plain right-click at a vendor SELLS the item. Kept items (a tool / class item you need, see
         -- ForeverTools.lua, or one you protected) don't go: the secure /use is switched off for this one
@@ -506,6 +555,10 @@ local function CreateItemButton(parent, bag, slot)
             self._ahPost = nil
             if not InCombatLockdown() then self:SetAttribute("type2", "macro") end
         end
+        if self._bankDeposit then
+            self._bankDeposit = nil
+            if not InCombatLockdown() then self:SetAttribute("type2", "macro") end
+        end
         if self._targetUse and not InCombatLockdown() then
             self:SetAttribute("type1", nil)
             self:SetAttribute("macrotext1", nil)
@@ -531,8 +584,29 @@ local function CreateItemButton(parent, bag, slot)
             toAuction(self._ahPost)
             return
         end
-        -- Cursor has item → place it down here regardless of button
-        if CursorHasItem() then
+        -- at the bank: into the open bank tab (PreClick switched /use off)
+        -- a click while the game asks to bind the item on the cursor: put it back, never swap it into this slot
+        if VB.BindAsking() and not (button == "RightButton" and not self._cursorHad) then
+            VB.BindPutBack("you clicked a bag slot while the game asked to bind it")
+            return
+        end
+        -- (holding an item: no /use ran, so it falls through to "drop it here" below)
+        if self._bankDeposit and button == "RightButton" and not CursorHasItem() then
+            local bankType = self._bankDeposit
+            local loc = ItemLocation:CreateFromBagAndSlot(self.bag, self.slot)
+            if not (loc and C_Item.DoesItemExist(loc)) then return end
+            -- the warband bank ends a refund: Blizzard asks first; we don't move it (drag it in to confirm there)
+            if VB.IsWarbandBankType(bankType) and C_Item.CanBeRefunded and C_Item.CanBeRefunded(loc) then
+                print(VB.C_CYAN .. "[VoidBags]|r Not moved: putting it in the warband bank ends its refund."
+                    .. " Drag it in if you're sure.")
+                return
+            end
+            C_Container.UseContainerItem(self.bag, self.slot, nil, bankType)
+            return
+        end
+        -- Cursor has item → place it down here regardless of button. A plain right-click on an empty cursor is the
+        -- secure /use: an item on the cursor now is the one it is equipping (bind question open), so leave it.
+        if CursorHasItem() and (self._cursorHad or button ~= "RightButton") then
             C_Container.PickupContainerItem(self.bag, self.slot)
             return
         end
@@ -589,6 +663,7 @@ local function CreateItemButton(parent, bag, slot)
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
     btn:SetScript("OnReceiveDrag", function(self)
+        if VB.BindAsking() then VB.BindPutBack("the game was asking to bind it") return end
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
 

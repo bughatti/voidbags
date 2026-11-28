@@ -209,6 +209,9 @@ local function CreateBankButton(parent, bag, slot)
     btn:SetAttribute("ctrl-type2", "")
     btn:SetAttribute("alt-type2", "")
 
+    -- the cursor before the secure /use ran (see VoidBags.lua PreClick: a bind-on-equip /use leaves the item on the
+    -- cursor while the game asks to bind it, and dropping it back cancelled that)
+    btn:HookScript("PreClick", function(self) self._cursorHad = CursorHasItem() end)
     btn:HookScript("OnClick", function(self, button)
         -- Middle-click: toggle protection
         if button == "MiddleButton" then
@@ -234,8 +237,15 @@ local function CreateBankButton(parent, bag, slot)
             return
         end
 
-        -- Cursor has item → place it
-        if CursorHasItem() then
+        -- the game is asking to bind the item on the cursor (equipping from the bags): back to its slot, never swapped
+        -- into the bank (VoidBags.lua bind guard)
+        -- (not the plain right-click whose own /use just started that question)
+        if VB.BindAsking and VB.BindAsking() and not (button == "RightButton" and not self._cursorHad) then
+            VB.BindPutBack("you clicked a bank slot while the game asked to bind it")
+            return
+        end
+        -- Cursor has item → place it (not when a plain right-click's /use put it there)
+        if CursorHasItem() and (self._cursorHad or button ~= "RightButton") then
             C_Container.PickupContainerItem(self.bag, self.slot)
             return
         end
@@ -273,13 +283,7 @@ local function CreateBankButton(parent, bag, slot)
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
     btn:SetScript("OnReceiveDrag", function(self)
-        C_Container.PickupContainerItem(self.bag, self.slot)
-    end)
-
-    btn:SetScript("OnDragStart", function(self)
-        C_Container.PickupContainerItem(self.bag, self.slot)
-    end)
-    btn:SetScript("OnReceiveDrag", function(self)
+        if VB.BindAsking and VB.BindAsking() then VB.BindPutBack("the game was asking to bind it") return end
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
     btn:SetScript("OnEnter", function(self)
@@ -1648,6 +1652,21 @@ local function OnBankOpened()
 
     -- Also open bags
     VB:OpenBags()
+end
+
+-- While the bank is open, a plain right-click in the bags puts the item in the bank tab you're on, like Blizzard's
+-- bags (ContainerFrame.lua passes BankFrame:GetActiveBankType() to UseContainerItem). VoidBags' secure "/use bag slot"
+-- has no bank type, so it EQUIPPED gear at the bank (the user, 2026-11-28: "with bank and warband, rt click should
+-- not equip an item"). Returns the bank type to deposit into, or nil when no bank is open.
+function VB.BankDepositType()
+    if not (bankIsOpen and bankFrame) then return nil end
+    if bankFrame.activeTab == "warband" then
+        return (Enum and Enum.BankType and Enum.BankType.Account) or 2
+    end
+    return (Enum and Enum.BankType and Enum.BankType.Character) or 0
+end
+function VB.IsWarbandBankType(bankType)
+    return bankType == ((Enum and Enum.BankType and Enum.BankType.Account) or 2)
 end
 
 local function OnBankClosed()

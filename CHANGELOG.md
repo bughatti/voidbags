@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.3] — 2026-11-28
+
+- **Fixed: right-click now equips gear that binds when you wear it.** The game asked "bind it to you?" and VoidBags closed the question at once, so nothing happened unless you dragged the item onto your character. Now you get the question and the item goes on when you say OK.
+- **Fixed: at the bank, right-click puts the item in the bank** (the bank or Warband tab you have open), like the default bags. It used to equip gear instead.
+- **Safer while the game asks to bind an item.** The item sits on your cursor until you answer. A stray click on the ground, or on another bag or bank slot, now puts it back in its bag slot (and says so in chat) instead of asking to destroy it or swapping it. Right-click it again to equip it.
+- An item you can still refund isn't put in the Warband bank by a right-click, because that ends its refund. Drag it in if you're sure.
+
 ## [1.8.2] — 2026-11-27
 
 - **Fixed: the "Equipped" comparison tooltips no longer pile up on each other.** Hovering gear in your bags, your bank or the guild bank, with the window near the edge of the screen, put both comparison boxes on the same spot, unreadable. The item tooltip now opens beside the window, on the side with room, and the comparisons stack neatly under it.
