@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.8.4] — 2026-11-29
+
+- **Fixed: no more flicker when you sell or use an item.** While you hovered gear, selling or using an item made both "Equipped" comparison boxes flash over the bag window for an instant before they jumped back under the tooltip. They now stay in place.
+
 ## [1.8.3] — 2026-11-28
 
 - **Fixed: right-click now equips gear that binds when you wear it.** The game asked "bind it to you?" and VoidBags closed the question at once, so nothing happened unless you dragged the item onto your character. Now you get the question and the item goes on when you say OK.
