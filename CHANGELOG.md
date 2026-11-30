@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.8.5] — 2026-11-29
+
+- **VoidHub window, Start page:** the weather where you are, next to your zone, with an animated sky behind your name: rain, snow, a sandstorm, the sun by day, or the moon and stars on a clear night.
+- **VoidHub window:** new pictures for VoidHonor (the battleground box with its capture timers) and VoidChat (the Trade board) on the pages of Void addons you don't have yet.
+
 ## [1.8.4] — 2026-11-29
 
 - **Fixed: no more flicker when you sell or use an item.** While you hovered gear, selling or using an item made both "Equipped" comparison boxes flash over the bag window for an instant before they jumped back under the tooltip. They now stay in place.
