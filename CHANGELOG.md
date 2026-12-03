@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.8.8] — 2026-12-03
+
+- **VoidHub window:** VoidDungeon is listed as part of VoidMap now (it moved into VoidMap 0.4.0).
+
 ## [1.8.7] — 2026-12-02
 
 - **Fixed: the game could freeze in Exile's Reach** (retail, new characters). Blizzard's new-player tutorial points at the game's own bag slots ("drag this gear to your character", "sell your grey item") and watches those bags open and close, while VoidBags kept them hidden; opening your bags or the tutorial's vendor could lock the game up. While that tutorial runs, VoidBags now steps aside and you use the game's bags, so every tutorial step works. Once the tutorial is over (you level past it or leave Exile's Reach), VoidBags takes your bags back by itself and says so in chat. If you chose "Use Blizzard's bags", that still wins.
