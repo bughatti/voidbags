@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.8.7] — 2026-12-02
+
+- **Fixed: the game could freeze in Exile's Reach** (retail, new characters). Blizzard's new-player tutorial points at the game's own bag slots ("drag this gear to your character", "sell your grey item") and watches those bags open and close, while VoidBags kept them hidden; opening your bags or the tutorial's vendor could lock the game up. While that tutorial runs, VoidBags now steps aside and you use the game's bags, so every tutorial step works. Once the tutorial is over (you level past it or leave Exile's Reach), VoidBags takes your bags back by itself and says so in chat. If you chose "Use Blizzard's bags", that still wins.
+
 ## [1.8.6] — 2026-11-30
 
 - **VoidHub window (WoW Forever): no more redrawing over and over.** Its pages redraw only when something they're waiting for arrives. The Quest Book page used to redraw whenever any item loaded anywhere in the game (tooltips, the Auction House), and the gear upgrade pages could redraw every second with a short pause.

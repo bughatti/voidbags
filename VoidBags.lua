@@ -2987,6 +2987,7 @@ ef:SetScript("OnEvent", function(_, event, arg1)
         -- bank tabs that only exist after BANKFRAME_OPENED).
         InstallContainerFrameOnShowHooks()
         VB:UpdateProfessions()
+        VB:CheckTutorial()
         C_Timer.After(2, function()
             if VoidBagsDB then VB:SnapshotInventory() end
         end)

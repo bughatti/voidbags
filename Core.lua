@@ -279,7 +279,53 @@ function VB:InitDB()
     self.config = VoidBagsDB.config
     -- "Use Blizzard's bags" (Settings, 2026-11-25): VoidBags stays out of the way from the first moment, so Blizzard's
     -- bags are never hidden (a CurseForge comment: "not being able to ... look at my bags normally")
-    self._useBlizzardBags = self.config.useBlizzardBags and true or nil
+    self._useBlizzardBags = (self.config.useBlizzardBags or self:InNewPlayerTutorial()) and true or nil
+end
+
+-- Blizzard's new-player tutorial (retail, Exile's Reach) is running. It points its arrows at Blizzard's own bag
+-- slots ("drag this gear to your character", "sell the grey item") and listens to those bags opening and closing;
+-- with VoidBags hiding them, the arrows pointed at nothing and the client FROZE three times on the laptop
+-- (2026-12-02: opening the bag twice, then clicking the tutorial vendor Quartermaster Richter; one thread at 100%,
+-- no frames drawn; no freeze with VoidBags off). So during the tutorial VoidBags steps aside and Blizzard's bags
+-- are used; VB:CheckTutorial() hands the bags back once it's over. WoW Forever has no such tutorial.
+function VB:InNewPlayerTutorial()
+    if (select(4, GetBuildInfo()) or 0) < 100000 then return false end
+    local npe = _G.NewPlayerExperience
+    if type(npe) == "table" and type(npe.GetIsActive) == "function" then
+        return npe:GetIsActive() and true or false
+    end
+    -- the tutorial addon isn't loaded yet (early in login): the game's own "new player" restriction decides
+    return C_PlayerInfo and C_PlayerInfo.IsPlayerNPERestricted and C_PlayerInfo.IsPlayerNPERestricted() and true or false
+end
+
+-- Re-checked on entering the world, level-ups and zone changes: the tutorial ended -> VoidBags again (the player's
+-- own "Use Blizzard's bags" setting still wins).
+function VB:CheckTutorial()
+    local was = self._tutorialBags
+    local now = self:InNewPlayerTutorial()
+    self._tutorialBags = now or nil
+    if now and not self._useBlizzardBags then
+        self._useBlizzardBags = true
+        if self.CloseBags then self:CloseBags() end
+        print(self.C_CYAN .. "[VoidBags]|r The new-player tutorial uses Blizzard's bags: VoidBags steps aside until it's done.")
+    elseif was and not now and not (self.config and self.config.useBlizzardBags) then
+        self._useBlizzardBags = nil
+        if CloseAllBags then CloseAllBags() end
+        print(self.C_CYAN .. "[VoidBags]|r The new-player tutorial is done: VoidBags has your bags again (press B).")
+    end
+end
+
+-- the tutorial ends on a level-up past it, leaving Exile's Reach, or the game turning tutorials off; its own handlers
+-- run on the same events, so look a moment later
+do
+    local tf = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_LEVEL_UP", "ZONE_CHANGED_NEW_AREA" }) do pcall(tf.RegisterEvent, tf, e) end
+    tf:SetScript("OnEvent", function() C_Timer.After(1, function() VB:CheckTutorial() end) end)
+    if EventRegistry and EventRegistry.RegisterCallback then
+        EventRegistry:RegisterCallback("TutorialManager.TutorialsDisabled", function()
+            C_Timer.After(1, function() VB:CheckTutorial() end)
+        end, tf)
+    end
 end
 
 function VB:GetConfig(key)
