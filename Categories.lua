@@ -10,6 +10,9 @@ VB.CATEGORIES = {
     -- Swap Gear: items YOU put here (riding gloves and boots, stealth gear...), pinned at the top and kept.
     -- Per character (VoidBagsCharDB.swap). The user, 2026-11-23: they "get muddled up with drops".
     Swap               = { order = 0.5, label = "Swap Gear",         color = { 0.40, 0.90, 0.75 } },
+    -- Gear Sets: pieces of a set in the tabs (GearTabs.lua; the user, 2026-12-06: PvP, Dungeon, Farming, a heal
+    -- set...). Folded in the bag view: each set shows in its own tab. Kept, never sold.
+    GearSets           = { order = 0.6, label = "Gear Sets",         color = { 0.55, 0.75, 1.00 } },
     Equipment          = { order = 1,  label = "Equipment",          color = VB.palette.accent },
     -- WoW Forever: tools and class items this character needs (ForeverTools.lua); never sold by VoidBags or VoidAH
     Tools              = { order = 1.5, label = "Tools & Class Items", color = { 0.85, 0.75, 0.55 } },
@@ -524,7 +527,14 @@ function VB:CategorizeItem(bag, slot)
         markers.protected = true
     end
 
-    -- Swap Gear (you put it there): above everything, kept like a protected item
+    -- a piece of a gear set (GearTabs.lua): its tab shows it; kept like a protected item. Checked before Swap Gear:
+    -- a set is the more specific home (the user, 2026-12-07, made a Riding set of the riding pieces in his Swap
+    -- Gear), so the Swap Gear tab only holds what's in no set. Out of every set, it's back in Swap Gear.
+    if VB.InGearSet and VB.InGearSet(itemID) then
+        markers.protected = true
+        return "GearSets", markers
+    end
+    -- Swap Gear (you put it there): its own tab, kept like a protected item
     if VB.IsSwap(itemID) then
         markers.protected = true
         return "Swap", markers

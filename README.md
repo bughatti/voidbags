@@ -11,7 +11,7 @@ VoidBags replaces Blizzard's bags with one unified window that sorts every item 
 ## Features
 
 ### One window for everything
-- **Backpack, bags 1–4, and the reagent bag** together in one frame
+- **Backpack, bags 1–4, and the reagent bag** together in one frame. The reagent bag has its own section at the bottom: only what's in it, then its free slots
 - Resizable and draggable — the position is remembered
 - **Free slots and your money** (gold, silver and copper) shown in the header
 - **WoW Forever:** materials a Forever recipe of one of your professions (or an alt's) uses are never marked as trash, Classic gems included
@@ -20,14 +20,22 @@ VoidBags replaces Blizzard's bags with one unified window that sorts every item 
 - **Settings** behind the gear icon in the title bar
 - **Disenchant, Milling, Prospecting and Pick Lock buttons** next to the title — only the ones your character knows. Click the button, then the item
 
-### Swap Gear: your own section
-- **Items you swap in and out stay together** at the top of your bags, apart from what you loot: riding gloves and boots, PvP gear, stealth gear, your other spec's set, anything you pick
-- Click **Swap** in the title bar, **click the items** you want (click one again to take it out), then click **Done**. Nothing moves in your bags; the section is only how they're shown
-- **Out of sight until you need them:** after Done, Swap Gear folds into one line at the top. Click it to show or hide the items; a search shows them too
+### Swap Gear: your own tab
+- **Items you swap in and out stay together** in their own **Swap Gear** tab on the right of the bags, apart from what you loot: riding gloves and boots, stealth gear, anything you pick
+- Click **Swap** in the title bar, **click the items** you want (click one again to take it out), then click **Done**. Nothing moves in your bags; the tab is only how they're shown
+- **Out of your way:** they don't show in the Bags view at all. A search still finds them
 - **Never sold:** Sell Junk and a right-click at a vendor leave them alone. Per character
 
+### Gear sets: a tab for each
+- **Boxes on the right edge of the bags:** Bags, PvP, Dungeon, Farming, and **+** for more (a heal set, a tank set...). Click one to see that set
+- **One slot per gear piece:** each shows the item and where it is: worn, in your bags, in the bank, or not found
+- **Save worn** makes the set what you're wearing. Or drop an item on the set; it finds the right slot. Right-click a slot to take a piece out
+- **Equip** puts the whole set on (out of combat); click one piece to put just that one on
+- **At the bank:** **Take from bank** moves the set's pieces from your bank into your bags, as many as fit; **Put in bank** moves them out of your bags to free up space (pieces you wear stay on)
+- **Right-click a box** to rename or delete the set. Set pieces in your bags show in their set's tab, not in the Bags view, and are never sold. Per character
+
 ### Automatic categories
-**Swap Gear** (yours) · Equipment · **Tools & Class Items** (WoW Forever) · **Warband** · **Cosmetic** · **Flasks** · **Potions** · **Food & Drink** · **Camping** (WoW Forever) · **Knowledge** · Consumables · Quest Items · Keys · **Delves** · **Alchemy Mats** · **Cooking Mats** · **Jewelcrafting Mats** · Other Profession Mats · Craftable · Sell / Other Mats · Junk · Miscellaneous
+Equipment · **Tools & Class Items** (WoW Forever) · **Warband** · **Cosmetic** · **Flasks** · **Potions** · **Food & Drink** · **Camping** (WoW Forever) · **Knowledge** · Consumables · Quest Items · Keys · **Delves** · **Alchemy Mats** · **Cooking Mats** · **Jewelcrafting Mats** · Other Profession Mats · Craftable · Sell / Other Mats · Junk · Miscellaneous
 
 - **Knowledge** collects profession knowledge items you still have to use (right-click) to get the points: treasures, weekly drops, treatises and books, for every profession
 - **Delves** collects delve items such as the weekly bounty map and coffer keys
@@ -45,7 +53,7 @@ VoidBags replaces Blizzard's bags with one unified window that sorts every item 
 - **Auto-sell junk** when you open a vendor, plus AH-trash reagents below your price threshold
 - **Auto-repair**, optionally using guild-bank funds
 - **Protected items** — **Alt+Right-click** an item in your bags (middle-click in the bank) to protect it; VoidBags will never mark it as junk or sell it
-- **WoW Forever: Tools & Class Items.** What your character needs is kept in its own category and can't be sold by accident: your profession tools (Mining Pick, Skinning Knife, Blacksmith Hammer, enchanting rods...), your fishing pole, Flint and Tinder and Simple Wood, and your class's items (rogue Thieves' Tools, Flash Powder and poisons; mage, priest, druid, paladin, shaman and warlock reagents). A right-click at a vendor won't sell them and Sell Junk skips them. **One copy of each tool is kept** (the one you hold, else the best one), so a spare pole or pick can still be sold; stacks are always kept whole. To sell a kept item on purpose, drag it onto the vendor window
+- **WoW Forever: Tools & Class Items.** What your character needs is kept in its own category and can't be sold by accident: your profession tools (Mining Pick, Skinning Knife, Blacksmith Hammer, enchanting rods...), your fishing pole, Flint and Tinder and Simple Wood, and your class's items (rogue Thieves' Tools, Flash Powder and poisons; mage, priest, druid, paladin, shaman and warlock reagents). A right-click at a vendor won't sell them and Sell Junk skips them. **One copy of each tool is kept** (the one you hold, else the best one), so a spare pole or pick can still be sold. **Of powders, poisons and reagents, one full stack is kept** (whole stacks, the fullest first); the extra stacks show up as normal items you can sell. To sell a kept item on purpose, drag it onto the vendor window
 - **WoW Forever: Camping.** Camp items get their own category so you can tell what to keep: campfire kits, camp features (Rock Garden, Greenhouse, Lodestone, Incense Candle, Cookie's Feast...) and the Cozy Sleeping Bag. They are kept, and Sell Junk never sells them. The list comes from Blizzard's own Camping recipes for every profession.
 
 ### Gold per hour

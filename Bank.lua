@@ -1611,6 +1611,14 @@ local function CreateBankFrame()
     return f
 end
 
+-- For the gear set tabs (GearTabs.lua: Take from bank / Put in bank): whether you're at the bank now, and the
+-- character bank's containers (the tabs you own; never the Warband bank: set pieces are soulbound)
+function VB.BankIsOpen() return bankIsOpen end
+function VB.CharacterBankBags()
+    RefreshBankBagIDs()
+    return BANK_BAG_IDS
+end
+
 ----------------------------------------------------------------------
 -- Bank open/close hooks
 ----------------------------------------------------------------------

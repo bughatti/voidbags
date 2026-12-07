@@ -534,6 +534,7 @@ local function CreateItemButton(parent, bag, slot)
             if id and not VoidLib.Secrets.IsSecret(id) then
                 local why = (VB.ToolKept and VB.ToolKept(self.bag, self.slot))
                     or (VoidBagsDB and VoidBagsDB.protected and VoidBagsDB.protected[id] and "protected")
+                    or (VB.InGearSet and VB.InGearSet(id) and "set")   -- a set before Swap Gear (Categories.lua)
                     or (VB.IsSwap(id) and "swap")
                 if why then
                     self:SetAttribute("type2", nil)
@@ -570,6 +571,7 @@ local function CreateItemButton(parent, bag, slot)
             local link = C_Container.GetContainerItemLink(self.bag, self.slot)
             print(VB.C_CYAN .. "[VoidBags]|r Kept " .. (link or "it") .. ": "
                 .. (why == "protected" and "you protected it" or why == "swap" and "it's in your Swap Gear"
+                    or why == "set" and ("it's in your " .. (VB.InGearSet(C_Container.GetContainerItemID(self.bag, self.slot)) or "") .. " gear set")
                     or ("you need it (" .. why .. ")"))
                 .. ". To sell it anyway, drag it onto the vendor window.")
         end
@@ -832,9 +834,11 @@ end
 ----------------------------------------------------------------------
 -- Categorize all bag items
 ----------------------------------------------------------------------
+-- Returns the items by category, plus the reagent bag's items on their own: they get the bottom section
+-- (the user, 2026-12-06: "bottom section needs to be regent bag only stuff").
 local function CategorizeAllItems()
     wipe(categoryCache)
-    local sorted = {}
+    local sorted, reagents = {}, {}
     for cat in pairs(VB.CATEGORIES) do
         sorted[cat] = {}
     end
@@ -848,12 +852,37 @@ local function CategorizeAllItems()
                 local category, markers = VB:CategorizeItem(bag, slot)
                 category = category or "Misc"
                 categoryCache[bag][slot] = { category = category, markers = markers or {}, itemID = info.itemID }
-                sorted[category][#sorted[category] + 1] = { bag = bag, slot = slot, markers = markers or {} }
+                local list = bag == REAGENT_BAG and reagents or sorted[category]
+                list[#list + 1] = { bag = bag, slot = slot, markers = markers or {} }
             end
         end
     end
 
-    return sorted
+    return sorted, reagents
+end
+
+-- A plain section header (Empty, Reagent Bag): label + count + line, no right-click menu
+local function PlainHeader(parent, text, color)
+    local sf = CreateFrame("Frame", nil, parent)
+    sf:SetHeight(20)
+    local label = sf:CreateFontString(nil, "OVERLAY")
+    VB:SetFont(label, 11, "OUTLINE")
+    label:SetPoint("LEFT", 4, 0)
+    label:SetTextColor(color[1], color[2], color[3])
+    label:SetText(text)
+    sf.label = label
+    local countText = sf:CreateFontString(nil, "OVERLAY")
+    VB:SetFont(countText, 9, "")
+    countText:SetPoint("RIGHT", -4, 0)
+    countText:SetTextColor(P.textDim[1], P.textDim[2], P.textDim[3])
+    sf.countText = countText
+    local line = sf:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(1)
+    line:SetPoint("BOTTOMLEFT", 0, 0)
+    line:SetPoint("BOTTOMRIGHT", 0, 0)
+    line:SetTexture("Interface\\Buttons\\WHITE8X8")
+    line:SetVertexColor(color[1], color[2], color[3], 0.3)
+    return sf
 end
 
 ----------------------------------------------------------------------
@@ -890,18 +919,16 @@ local function CreateSectionFrame(parent, catKey)
     f:EnableMouse(true)
     f:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" then VB:SectionMenu(self, catKey) return end
-        if catKey == "Swap" then
-            -- click the Swap Gear bar: show / hide its items (hidden by default, so they don't clutter the bags)
-            if VB.swapPick then return end
-            VoidBagsCharDB.swapOpen = not VoidBagsCharDB.swapOpen or nil
-            layoutDirty = true
-            VB._LayoutBags()   -- defined below this function
-        end
     end)
     f:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(catInfo.label, catInfo.color[1], catInfo.color[2], catInfo.color[3])
-        if catKey == "Swap" then GameTooltip:AddLine("Click: show or hide its items.", 0.85, 0.85, 0.85) end
+        if catKey == "Swap" then
+            GameTooltip:AddLine("Items you picked with the Swap button. They have their own Swap Gear tab on the right.", 0.85, 0.85, 0.85, true)
+        end
+        if catKey == "GearSets" then
+            GameTooltip:AddLine("Pieces of your gear sets. Each set has its own tab on the right of the bags.", 0.85, 0.85, 0.85, true)
+        end
         GameTooltip:AddLine("Right-click: move this section up or down.", 0.85, 0.85, 0.85)
         GameTooltip:Show()
     end)
@@ -1000,15 +1027,16 @@ local function LayoutBags()
     for _, sf in pairs(sectionFrames) do sf:Hide() end
 
     -- Categorize all items
-    local sorted = CategorizeAllItems()
+    local sorted, reagentItems = CategorizeAllItems()
 
-    -- Collect empty slots
-    local emptySlots = {}
+    -- Collect empty slots (the reagent bag's go in its own section at the bottom)
+    local emptySlots, reagentEmpty = {}, {}
     for _, bag in ipairs(ALL_BAGS) do
         local numSlots = C_Container.GetContainerNumSlots(bag)
+        local into = bag == REAGENT_BAG and reagentEmpty or emptySlots
         for slot = 1, numSlots do
             if not C_Container.GetContainerItemInfo(bag, slot) then
-                emptySlots[#emptySlots + 1] = { bag = bag, slot = slot }
+                into[#into + 1] = { bag = bag, slot = slot }
             end
         end
     end
@@ -1017,11 +1045,25 @@ local function LayoutBags()
     local totalWidth = columns * (iconSize + spacing) - spacing
     local sortOrder = VB:GetConfig("sortOrder")
 
+    -- Swap Gear and gear set pieces have their own tabs on the right (the user, 2026-12-07: "instead of the swap gear
+    -- and gear set lines in the default bag, lets make those tabs on the right so all we are doing is moving the
+    -- placement of the stuff"). The Bags view leaves them out; a search still finds them, and choosing Swap Gear
+    -- (the Swap button) shows its section so you can click items out. The Swap Gear tab shows only Swap Gear.
+    local searching = searchBox and searchBox:GetText() ~= ""
+    local swapView = VB.bagView == "swap"
+
     -- Render each category with header
     for _, catKey in ipairs(sortOrder) do
         local items = sorted[catKey]
         local picking = catKey == "Swap" and VB.swapPick   -- choosing Swap Gear: the bar shows even when empty
-        if items and (#items > 0 or picking) then
+        local skip
+        if swapView then
+            skip = catKey ~= "Swap"
+            if not skip then items = items or {} end
+        else
+            skip = (catKey == "Swap" and not (picking or searching)) or (catKey == "GearSets" and not searching)
+        end
+        if not skip and items and (#items > 0 or picking or swapView) then
             -- Section header
             if not sectionFrames[catKey] then
                 sectionFrames[catKey] = CreateSectionFrame(contentParent, catKey)
@@ -1031,15 +1073,14 @@ local function LayoutBags()
             sf:ClearAllPoints()
             sf:SetPoint("TOPLEFT", contentParent, "TOPLEFT", 0, -yOffset)
             sf.countText:SetText(#items)
-            -- Swap Gear is folded (items hidden) unless you opened it, you're choosing, or you're searching
+            -- (Swap Gear and Gear Sets used to fold into a line here; they're tabs now, so nothing folds)
             local folded = false
             if catKey == "Swap" then
-                local searching = searchBox and searchBox:GetText() ~= ""
-                folded = not (picking or searching or (VoidBagsCharDB and VoidBagsCharDB.swapOpen))
                 sf.label:SetText(picking and "Swap Gear  |cffdddddd- click items to put them in or take them out, then Done|r"
-                    or folded and ("Swap Gear  |cff999999(" .. #items .. " hidden - click to show)|r")
-                    or "Swap Gear  |cff999999(click to hide)|r")
-                sf.countText:SetText(folded and "" or #items)
+                    or (#items == 0 and "Swap Gear  |cff999999- empty: click Swap at the top, then the items you want|r")
+                    or "Swap Gear")
+            elseif catKey == "GearSets" then
+                sf.label:SetText("Gear Sets  |cff999999(each set has its tab on the right)|r")
             end
             sf:SetAlpha(1)
             sf:Show()
@@ -1085,30 +1126,11 @@ local function LayoutBags()
         end
     end
 
-    -- Empty slots section at bottom
-    if #emptySlots > 0 then
+    -- Empty slots section at bottom (not on the Swap Gear tab)
+    if not swapView and #emptySlots > 0 then
         local catKey = "Empty"
         if not sectionFrames[catKey] then
-            local sf = CreateFrame("Frame", nil, contentParent)
-            sf:SetHeight(20)
-            local label = sf:CreateFontString(nil, "OVERLAY")
-            VB:SetFont(label, 11, "OUTLINE")
-            label:SetPoint("LEFT", 4, 0)
-            label:SetTextColor(P.textDark[1], P.textDark[2], P.textDark[3])
-            label:SetText("Empty")
-            sf.label = label
-            local countText = sf:CreateFontString(nil, "OVERLAY")
-            VB:SetFont(countText, 9, "")
-            countText:SetPoint("RIGHT", -4, 0)
-            countText:SetTextColor(P.textDim[1], P.textDim[2], P.textDim[3])
-            sf.countText = countText
-            local line = sf:CreateTexture(nil, "ARTWORK")
-            line:SetHeight(1)
-            line:SetPoint("BOTTOMLEFT", 0, 0)
-            line:SetPoint("BOTTOMRIGHT", 0, 0)
-            line:SetTexture("Interface\\Buttons\\WHITE8X8")
-            line:SetVertexColor(P.textDark[1], P.textDark[2], P.textDark[3], 0.3)
-            sectionFrames[catKey] = sf
+            sectionFrames[catKey] = PlainHeader(contentParent, "Empty", P.textDark)
         end
         local sf = sectionFrames[catKey]
         sf:SetWidth(totalWidth)
@@ -1158,11 +1180,60 @@ local function LayoutBags()
         yOffset = yOffset + rows * (iconSize + spacing) + sectionSpacing
     end
 
+    -- Reagent bag at the very bottom: only what's in it, then its free slots (2026-12-06)
+    local reagentSlots = #reagentItems + #reagentEmpty
+    if not swapView and reagentSlots > 0 then
+        local catKey = "ReagentBag"
+        if not sectionFrames[catKey] then
+            sectionFrames[catKey] = PlainHeader(contentParent, "Reagent Bag", { 0.45, 0.85, 0.55 })
+        end
+        local sf = sectionFrames[catKey]
+        sf:SetWidth(totalWidth)
+        sf:ClearAllPoints()
+        sf:SetPoint("TOPLEFT", contentParent, "TOPLEFT", 0, -yOffset)
+        sf.countText:SetText(#reagentItems .. "/" .. reagentSlots .. "  (" .. #reagentEmpty .. " free)")
+        sf:SetAlpha(1)
+        sf:Show()
+        yOffset = yOffset + 22
+
+        sectionButtons[catKey] = sectionButtons[catKey] or {}
+        local btns = sectionButtons[catKey]
+        local n = 0
+        -- the next button of the section, in place for (bag, slot)
+        local function nextButton(d, key)
+            n = n + 1
+            btns[n] = btns[n] or CreateItemButton(contentParent, 0, 0)
+            local btn = btns[n]
+            btn.bag, btn.slot, btn.catKey = d.bag, d.slot, key
+            if not InCombatLockdown() then btn:SetAttribute("macrotext2", "/use " .. d.bag .. " " .. d.slot) end
+            local col, row = (n - 1) % columns, math.floor((n - 1) / columns)
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", contentParent, "TOPLEFT", col * (iconSize + spacing), -(yOffset + row * (iconSize + spacing)))
+            btn:SetSize(iconSize, iconSize)
+            btn:SetAlpha(1)
+            return btn
+        end
+        for _, d in ipairs(reagentItems) do
+            local btn = nextButton(d, catKey)
+            UpdateButton(btn, d.bag, d.slot, d.markers)
+            btn:Show()
+        end
+        for _, d in ipairs(reagentEmpty) do
+            local btn = nextButton(d, nil)
+            ClearButton(btn)
+            btn.icon:SetDesaturated(false)
+            btn:Show()
+        end
+        for i = n + 1, #btns do btns[i]:Hide() end
+        yOffset = yOffset + math.ceil(n / columns) * (iconSize + spacing) + sectionSpacing
+    end
+
     contentParent:SetHeight(math.max(yOffset, 100))
 
-    -- Update slot count and gold
+    -- Update slot count and gold (the reagent bag's slots are counted in its own section)
     local usedSlots, totalSlots = 0, 0
     for _, bag in ipairs(ALL_BAGS) do
+        if bag == REAGENT_BAG then break end
         local numSlots = C_Container.GetContainerNumSlots(bag)
         local free = C_Container.GetContainerNumFreeSlots(bag)
         totalSlots = totalSlots + numSlots
@@ -1307,7 +1378,8 @@ local function SellJunk(includeTrash)
             -- protected items, tools / class items this character needs (ForeverTools.lua) and Forever camp
             -- items (ForeverCamp.lua) are never sold
             if info and not (cleanID and (protected[cleanID] or (VB.ToolKept and VB.ToolKept(bag, slot))
-                or (VB.FOREVER_CAMP and VB.FOREVER_CAMP[cleanID]) or VB.IsSwap(cleanID))) then
+                or (VB.FOREVER_CAMP and VB.FOREVER_CAMP[cleanID]) or VB.IsSwap(cleanID)
+                or (VB.InGearSet and VB.InGearSet(cleanID)))) then
                 local shouldSell = false
                 -- Always sell grey junk
                 if info.quality == 0 then
@@ -2089,7 +2161,10 @@ local function CreateBagFrame()
     hooksecurefunc(f, "SetAlpha", function(_, a)
         if a == 0 and isOpen then VB:Trace("bagFrame SetAlpha(0) while isOpen") end
     end)
+    f.search = searchBox
     bagFrame = f
+    -- gear set tabs on the top right edge (GearTabs.lua)
+    if VB.GearTabs then VB.GearTabs:Attach(f) end
     return f
 end
 
@@ -2238,6 +2313,7 @@ function VB:CloseBags()
     VisualHide(crossCharFrame)
     isOpen = false
     if VB.swapPick then VB:SetSwapPick(false) end   -- choosing Swap Gear ends with the bags
+    if VB.GearTabs then VB.GearTabs:Select(nil) end   -- the bags open on the Bags tab again
     if escProxy:IsShown() then escProxy:Hide() end   -- isOpen is false first, so OnHide is a no-op
     VB._pendingClose = nil
     dbg("CloseBags EXIT")
@@ -2545,11 +2621,26 @@ end
 -- Choosing Swap Gear: on, a left-click on an item puts it in or takes it out (nothing is picked up).
 -- Not saved: closing the bags ends it.
 function VB:SetSwapPick(on)
+    local T = VB.GearTabs
+    -- choosing happens in the Bags view (every item to click); Done goes back to the Swap Gear tab if you came from it
+    if on and T and (VB.bagView or T.cur) then
+        VB.swapBackTo = VB.bagView == "swap"
+        T:Select(nil)
+    elseif not on and VB.swapPick and VB.swapBackTo and T then
+        VB.swapBackTo = nil
+        VB.swapPick = nil
+        T:Select("swap")
+    end
     VB.swapPick = on and true or nil
-    if not on and VoidBagsCharDB then VoidBagsCharDB.swapOpen = nil end   -- Done: Swap Gear folds away
     if bagFrame and bagFrame._swapTxt then
         bagFrame._swapTxt:SetText(VB.swapPick and "|cffffd100Done|r" or "|cff66e6bfSwap|r")
     end
+    layoutDirty = true
+    if isOpen then LayoutBags() end
+end
+
+-- Lay the bags out again (a gear set changed, GearTabs.lua); in combat it waits for combat to end
+function VB:RelayoutBags()
     layoutDirty = true
     if isOpen then LayoutBags() end
 end

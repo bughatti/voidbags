@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0] — 2026-12-06
+
+- **New: gear set tabs.** Boxes on the right edge of the bags: Bags, PvP, Dungeon, Farming, and **+** for more sets (a heal set, a tank set...). A set's tab shows one slot per gear piece, with the item and where it is: worn, in your bags, in the bank, or not found. **Save worn** makes the set what you're wearing, or drop items on it; **Equip** puts the whole set on (out of combat), and a click on one piece puts just that one on. A piece that isn't soulbound yet asks to bind first, one per click. If you wear another version of a piece ("of the Monkey" instead of "of the Eagle") and the set's own is in your bags, Equip swaps it in. At the bank, **Take from bank** moves the set's pieces from your bank into your bags (as many as fit), and **Put in bank** moves them out of your bags to free up space. Right-click a box to rename or delete the set. Set pieces in your bags show in their set's tab instead of the Bags view, and are never sold.
+- **WoW Forever: extra stacks of your class items can be sold.** Of Blinding Powder, Flash Powder, poisons and other class reagents, one full stack stays kept in Tools (whole stacks, the fullest first). The stacks past that are normal items again: a vendor right-click sells them. Twenty stacks of Blinding Powder from lockboxes no longer all count as protected.
+- **Swap Gear has its own tab now.** Its items moved from the line at the top of your bags to a **Swap Gear** box on the right, under Bags. The Bags view no longer shows Swap Gear or gear set pieces (a search still finds them). Adding items works as before: click **Swap**, click the items, then **Done**. An item you also put in a gear set (riding pieces in a Riding set, say) shows in that set, not in Swap Gear.
+- **The reagent bag has its own section at the bottom:** only what's in it, then its free slots. The Empty section and the slot count are your other bags now.
+
 ## [1.8.9] — 2026-12-05
 
 - **VoidHub window, calendar pages (with VoidCalendar):** with "My time" on, events sit on their date in your time (a 12 AM raid showed a day late). The month view's "+N more" no longer hides under the third event. The Start page's next event shows its time, skips events that already started, and says "Running now" for holidays under way.

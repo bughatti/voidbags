@@ -2,7 +2,7 @@
 ## Title: |cff00c7ffVoidBags|r
 ## Notes: Smart bag organizer with auto-categorization, item markers, and cross-character tracking Discord: https://discord.gg/7ZHmx7zMDh
 ## Author: Vede
-## Version: 1.8.9
+## Version: 1.9.0
 ## SavedVariables: VoidBagsDB
 ## SavedVariablesPerCharacter: VoidBagsCharDB, VoidHubCharDB
 ## OptionalDeps: VoidUI, VoidGearScore, VoidGear
@@ -23,6 +23,7 @@ ForeverTools.lua
 ForeverCamp.lua
 Categories.lua
 VoidBags.lua
+GearTabs.lua
 Income.lua
 Bank.lua
 GuildBank.lua
