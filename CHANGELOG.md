@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.9.2] — 2026-12-08
+
+- **New: drag the bottom row of the bag window to move it** (the row with your bag slots, currencies and gold), no key needed.
+- **New: Shift+drag anywhere on the bag or bank window to move it**, over the items too (from a bug report on Discord). When the game window covers two monitors of different shapes, part of it is on no monitor at all; the window could sit inside the game but with its title bar in that unseen corner, and no addon can see where your monitors are. Hold Shift and drag from any part of the bags you can see. A plain drag still picks up items as before, and Shift+drag never picks an item up. Not in combat (the bags hold secure buttons); a move a fight interrupts finishes when it ends.
+
 ## [1.9.1] — 2026-12-07
 
 - **Fixed: the bag window's title bar could end up off the screen.** With two monitors of different shapes (one portrait, one landscape), a window sized on the tall one was taller than the other, so its top sat above the edge and it couldn't be dragged. The bag and bank windows now shrink to fit the screen they're on and move back inside, when they open and when the screen or UI scale changes. The size you set comes back on the bigger screen.

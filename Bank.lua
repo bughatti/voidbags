@@ -280,9 +280,13 @@ local function CreateBankButton(parent, bag, slot)
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
     btn:SetScript("OnDragStart", function(self)
+        -- Shift+drag moves the window, never picks the item up (VoidBags.lua)
+        if IsShiftKeyDown() then VB.ShiftMoveStart(bankFrame, "bankPosition") return end
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
+    btn:SetScript("OnDragStop", VB.ShiftMoveStop)
     btn:SetScript("OnReceiveDrag", function(self)
+        if VB.ShiftMoveBusy() or not GetCursorInfo() then return end   -- a window move or an empty drag: no drop (VoidBags.lua)
         if VB.BindAsking and VB.BindAsking() then VB.BindPutBack("the game was asking to bind it") return end
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
@@ -1009,6 +1013,7 @@ local function CreateBankFrame()
     end
     f:SetScript("OnReceiveDrag", DropHere)
     f:SetScript("OnMouseUp", DropHere)
+    VB.ShiftMoveWindow(f, "bankPosition", DropHere)   -- Shift+drag anywhere moves it
 
     -- the saved size (it was saved but never read back; found 11-12)
     local bs = VoidBagsDB and VoidBagsDB.config and VoidBagsDB.config.bankSize
@@ -1027,15 +1032,9 @@ local function CreateBankFrame()
     titleBar:EnableMouse(true)
     titleBar:RegisterForDrag("LeftButton")
     -- Move/size are protected on a frame with secure children: not in combat.
-    titleBar:SetScript("OnDragStart", function()
-        if not InCombatLockdown() then f:StartMoving() end
-    end)
-    titleBar:SetScript("OnDragStop", function()
-        if InCombatLockdown() then return end
-        f:StopMovingOrSizing()
-        local point, _, relPoint, x, y = f:GetPoint(1)
-        VoidBagsDB.config.bankPosition = { point = point, relPoint = relPoint, x = x, y = y }
-    end)
+    -- (the shared move in VoidBags.lua: a drop right after it is ignored, a fight mid-drag finishes it after)
+    titleBar:SetScript("OnDragStart", function() VB.ShiftMoveStart(f, "bankPosition", true) end)
+    titleBar:SetScript("OnDragStop", VB.ShiftMoveStop)
 
     local title = titleBar:CreateFontString(nil, "OVERLAY")
     VB:SetFont(title, 13, "OUTLINE")

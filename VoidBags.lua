@@ -661,10 +661,15 @@ local function CreateItemButton(parent, bag, slot)
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
     btn:SetScript("OnDragStart", function(self)
+        -- Shift+drag moves the window, never picks the item up (in combat it does nothing: Sol 12-08)
+        if IsShiftKeyDown() then VB.ShiftMoveStart(bagFrame, "position") return end
         if VB.swapPick then return end   -- choosing Swap Gear: clicks only, nothing picked up
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
+    btn:SetScript("OnDragStop", VB.ShiftMoveStop)
     btn:SetScript("OnReceiveDrag", function(self)
+        -- the end of a window move, or a drag that carried nothing (a Shift+drag in combat, Sol 12-08): no drop
+        if VB.ShiftMoveBusy() or not GetCursorInfo() then return end
         if VB.BindAsking() then VB.BindPutBack("the game was asking to bind it") return end
         C_Container.PickupContainerItem(self.bag, self.slot)
     end)
@@ -1612,6 +1617,55 @@ function VB.FitToScreen(f)
     end
 end
 
+-- Shift+drag anywhere on the bag or bank window moves it, items included (Discord #bug-reports, 2026-12-08: the game
+-- window spanned two monitors of different shapes, so part of the game screen is on no monitor at all; the 1.9.1 fit
+-- keeps the window inside the game screen, which can still leave the title bar in that unseen corner, and no addon
+-- API tells us where the monitors are). Moving a window with secure item buttons is protected: out of combat only.
+-- A drag that combat interrupts stops (and saves) when the fight ends. key = where VoidBagsDB.config keeps the spot.
+local shiftMoving   -- { win, key } while a Shift+drag moves a window
+function VB.ShiftMoveStart(win, key, noShift)
+    if not (win and (noShift or IsShiftKeyDown())) or InCombatLockdown() then return false end
+    if shiftMoving then shiftMoving.win:StopMovingOrSizing() end   -- one whose OnDragStop never came (window hidden mid-drag)
+    win:StartMoving()
+    shiftMoving = { win = win, key = key }
+    return true
+end
+local shiftMoveEnded = 0
+function VB.ShiftMoveStop()
+    local m = shiftMoving
+    if not m or InCombatLockdown() then return end   -- in combat: PLAYER_REGEN_ENABLED below finishes it
+    shiftMoving = nil
+    shiftMoveEnded = GetTime()
+    m.win:StopMovingOrSizing()
+    local point, _, relPoint, x, y = m.win:GetPoint(1)
+    if point and VoidBagsDB and VoidBagsDB.config then
+        VoidBagsDB.config[m.key] = { point = point, relPoint = relPoint, x = x, y = y }
+    end
+end
+-- A window move ends with the mouse let go over an item or bag button: that's no drop (Sol 12-08, the item there got
+-- picked up or swapped). True while moving and just after.
+function VB.ShiftMoveBusy()
+    return shiftMoving ~= nil or GetTime() - shiftMoveEnded < 0.3
+end
+-- The window takes Shift+drags on its empty space (the item buttons call these too). A drag eats the window's
+-- OnMouseUp, which drops a carried item in the first free slot: a plain drag's stop does that drop instead.
+function VB.ShiftMoveWindow(win, key, onDrop)
+    win:RegisterForDrag("LeftButton")
+    win:SetScript("OnDragStart", function(self) VB.ShiftMoveStart(self, key) end)
+    win:SetScript("OnDragStop", function()
+        if shiftMoving then VB.ShiftMoveStop() elseif onDrop then onDrop() end
+    end)
+end
+-- A grab handle: a plain drag on it moves the window, no Shift (the user, 2026-12-08: "a grab from the bottom of the
+-- box"). The bag window's bottom row (slots, currencies, gold) is one, so a window whose top is out of reach can be
+-- moved from below. Hover and click on what's in the row keep working: a click isn't a drag.
+function VB.GrabHandle(handle, win, key)
+    handle:EnableMouse(true)
+    handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart", function() VB.ShiftMoveStart(win, key, true) end)
+    handle:SetScript("OnDragStop", VB.ShiftMoveStop)
+end
+
 local function CreateBagFrame()
     if bagFrame then return bagFrame end
 
@@ -1637,6 +1691,7 @@ local function CreateBagFrame()
     -- Drop anywhere on the bag window (empty space between items included).
     f:SetScript("OnReceiveDrag", function() VB:DropCursorItem(DROP_BAGS) end)
     f:SetScript("OnMouseUp", function() VB:DropCursorItem(DROP_BAGS) end)
+    VB.ShiftMoveWindow(f, "position", function() VB:DropCursorItem(DROP_BAGS) end)
 
     -- Restore position
     if VoidBagsDB and VoidBagsDB.config and VoidBagsDB.config.position then
@@ -1656,15 +1711,9 @@ local function CreateBagFrame()
     titleBar:EnableMouse(true)
     titleBar:RegisterForDrag("LeftButton")
     -- Move/size are protected on a frame with secure children: not in combat.
-    titleBar:SetScript("OnDragStart", function()
-        if not InCombatLockdown() then f:StartMoving() end
-    end)
-    titleBar:SetScript("OnDragStop", function()
-        if InCombatLockdown() then return end
-        f:StopMovingOrSizing()
-        local point, _, relPoint, x, y = f:GetPoint(1)
-        VoidBagsDB.config.position = { point = point, relPoint = relPoint, x = x, y = y }
-    end)
+    -- (the shared move, VB.ShiftMoveStart: a drop right after it is ignored, a fight mid-drag finishes it after)
+    titleBar:SetScript("OnDragStart", function() VB.ShiftMoveStart(f, "position", true) end)
+    titleBar:SetScript("OnDragStop", VB.ShiftMoveStop)
 
     local title = titleBar:CreateFontString(nil, "OVERLAY")
     VB:SetFont(title, 13, "OUTLINE")
@@ -1979,6 +2028,19 @@ local function CreateBagFrame()
     end)
     currencyHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+    -- The bottom row is a grab handle (VB.GrabHandle): drag it to move the window. Under the currencies and the gold,
+    -- which keep their hover (the currencies move the window too; the gold is a button, a drag there could click it).
+    -- The resize corner stays clear.
+    local grab = CreateFrame("Frame", nil, f)
+    grab:SetPoint("BOTTOMLEFT", 0, 0)
+    grab:SetPoint("BOTTOMRIGHT", -20, 0)
+    grab:SetHeight(26)
+    grab:SetFrameLevel(f:GetFrameLevel() + 1)
+    VB.GrabHandle(grab, f, "position")
+    currencyHover:SetFrameLevel(f:GetFrameLevel() + 2)
+    VB.GrabHandle(currencyHover, f, "position")
+    if f.voidIncomeHover then f.voidIncomeHover:SetFrameLevel(f:GetFrameLevel() + 2) end
+
     -- Bag bar
     if VB:GetConfig("showBagBar") then
         bagBar = CreateFrame("Frame", nil, f)
@@ -2085,10 +2147,13 @@ local function CreateBagFrame()
             if bag > 0 then
                 bagBtn:RegisterForDrag("LeftButton")
                 bagBtn:SetScript("OnDragStart", function()
+                    if IsShiftKeyDown() then VB.ShiftMoveStart(bagFrame, "position") return end   -- moves the window
                     PickupBagFromSlot(C_Container.ContainerIDToInventoryID(bag))
                     C_Timer.After(0.1, refreshIcon)
                 end)
+                bagBtn:SetScript("OnDragStop", VB.ShiftMoveStop)
                 bagBtn:SetScript("OnReceiveDrag", function()
+                    if VB.ShiftMoveBusy() or not GetCursorInfo() then return end
                     PutItemInBag(C_Container.ContainerIDToInventoryID(bag))
                     C_Timer.After(0.1, refreshIcon)
                 end)
@@ -2592,6 +2657,7 @@ fitEv:RegisterEvent("UI_SCALE_CHANGED")
 fitEv:RegisterEvent("PLAYER_REGEN_ENABLED")   -- a fit that combat put off
 fitEv:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_ENABLED" then
+        VB.ShiftMoveStop()   -- a Shift+drag the fight interrupted
         if not VB._fitAfterCombat then return end
         VB._fitAfterCombat = nil
     end

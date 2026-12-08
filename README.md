@@ -12,7 +12,7 @@ VoidBags replaces Blizzard's bags with one unified window that sorts every item 
 
 ### One window for everything
 - **Backpack, bags 1–4, and the reagent bag** together in one frame. The reagent bag has its own section at the bottom: only what's in it, then its free slots
-- Resizable and draggable — the position is remembered. On a smaller screen (a second monitor, a lower resolution) the window shrinks to fit, so its title bar is always reachable; your size comes back on the bigger screen
+- Resizable and draggable — the position is remembered. On a smaller screen (a second monitor, a lower resolution) the window shrinks to fit, so its title bar is always reachable; your size comes back on the bigger screen. When the title bar is out of reach, **drag the bottom row** (slots and gold) to move the bags, or **Shift+drag anywhere on the bags or bank**, over the items too
 - **Settings → "Open with the character window"** opens your bags with the character window (C) and closes them with it
 - **Free slots and your money** (gold, silver and copper) shown in the header
 - **WoW Forever:** materials a Forever recipe of one of your professions (or an alt's) uses are never marked as trash, Classic gems included
