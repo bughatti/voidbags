@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.9.1] — 2026-12-07
+
+- **Fixed: the bag window's title bar could end up off the screen.** With two monitors of different shapes (one portrait, one landscape), a window sized on the tall one was taller than the other, so its top sat above the edge and it couldn't be dragged. The bag and bank windows now shrink to fit the screen they're on and move back inside, when they open and when the screen or UI scale changes. The size you set comes back on the bigger screen.
+- **New setting: "Open with the character window".** Your bags open when you open the character window (C) and close with it; bags you already had open stay open. Off by default (Settings, the gear icon in the bag window).
+
 ## [1.9.0] — 2026-12-06
 
 - **New: gear set tabs.** Boxes on the right edge of the bags: Bags, PvP, Dungeon, Farming, and **+** for more sets (a heal set, a tank set...). A set's tab shows one slot per gear piece, with the item and where it is: worn, in your bags, in the bank, or not found. **Save worn** makes the set what you're wearing, or drop items on it; **Equip** puts the whole set on (out of combat), and a click on one piece puts just that one on. A piece that isn't soulbound yet asks to bind first, one per click. If you wear another version of a piece ("of the Monkey" instead of "of the Eagle") and the set's own is in your bags, Equip swaps it in. At the bank, **Take from bank** moves the set's pieces from your bank into your bags (as many as fit), and **Put in bank** moves them out of your bags to free up space. Right-click a box to rename or delete the set. Set pieces in your bags show in their set's tab instead of the Bags view, and are never sold.

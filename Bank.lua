@@ -1639,7 +1639,7 @@ local function OnBankOpened()
     bankFrame:SetAlpha(1)
     if bankFrame._mouseBlocker then bankFrame._mouseBlocker:Hide() end
     -- Shown out of combat; a frame with secure children can't be shown in it (regen handler does).
-    if not (InCombatLockdown() and bankFrame:IsProtected()) then bankFrame:Show() end
+    if not (InCombatLockdown() and bankFrame:IsProtected()) then bankFrame:Show(); VB.FitToScreen(bankFrame) end   -- (fits the screen: CF 12-07)
     bankIsOpen = true
     blizzBankRevealed = false  -- fresh session: keep Blizzard's bank parked until Buy Tab
 
@@ -1790,7 +1790,7 @@ bankEf:SetScript("OnEvent", function(_, event)
         -- Finish what combat blocked: the real Hide on close, or Show + layout while open.
         if bankFrame then
             if bankIsOpen then
-                if not bankFrame:IsShown() then bankFrame:Show() end
+                if not bankFrame:IsShown() then bankFrame:Show(); VB.FitToScreen(bankFrame) end
                 if bankLayoutPending then bankLayoutPending = false; RefreshBank() end
             elseif bankHidePending then
                 bankFrame:Hide()

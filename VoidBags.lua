@@ -1582,6 +1582,36 @@ end
 -- Player bags for drops: regular bags first, the reagent bag last.
 local DROP_BAGS = { 0, 1, 2, 3, 4, 5 }
 
+-- A window must fit the screen it's on now (CurseForge comment, 2026-12-07: with a portrait and a landscape monitor,
+-- a size saved on the tall one was taller than the other, so the title bar sat above the top edge and the window
+-- couldn't be dragged; clamping to the screen can't help a frame taller than the screen). Shrinks it to the screen
+-- and pulls it back inside. The saved size and spot stay, for when the bigger screen is back. Out of combat only
+-- (secure children). Works in the frame's own units (its scale can differ from UIParent's).
+function VB.FitToScreen(f)
+    if not f then return end
+    if InCombatLockdown() then VB._fitAfterCombat = true return end   -- again when the fight ends (Sol 12-07)
+    local ratio = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+    local sw, sh = (UIParent:GetWidth() or 0) * ratio, (UIParent:GetHeight() or 0) * ratio
+    if sw <= 0 or sh <= 0 then return end
+    local maxW, maxH = sw - 20, sh - 20
+    if f.SetResizeBounds then
+        f:SetResizeBounds(math.min(300, maxW), math.min(300, maxH), math.max(300, math.min(900, maxW)), math.max(300, math.min(900, maxH)))
+    end
+    local w, h = f:GetWidth(), f:GetHeight()
+    if w > maxW or h > maxH then
+        w, h = math.min(w, maxW), math.min(h, maxH)
+        f:SetSize(w, h)
+    end
+    local top, left = f:GetTop(), f:GetLeft()
+    if not (top and left) then return end
+    if top > sh or top - h < 0 or left < 0 or left + w > sw then
+        local x = math.max(10, math.min(left, sw - w - 10))
+        local y = math.max(h + 10, math.min(top, sh - 10))
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+    end
+end
+
 local function CreateBagFrame()
     if bagFrame then return bagFrame end
 
@@ -2286,6 +2316,7 @@ function VB:OpenBags()
     layoutDirty = true
     LayoutBags()
     VisualShow(bagFrame)
+    VB.FitToScreen(bagFrame)
     isOpen = true
     escProxy:Show()
     VB:SnapshotInventory()
@@ -2487,6 +2518,10 @@ function VB:ToggleSettings(parent)
             "turn it back off in the Void hub's quick box (left-click the hub button), then /reload.")
         f._cbBlizz:SetScript("OnClick", function(self) VB:UseBlizzardBags(self:GetChecked()) end)
         f:SetHeight(f:GetHeight() + 30)
+        -- (CurseForge comment, 2026-12-07)
+        f._cbCharOpen = MakeToggle(rowY - 32, "openWithCharacter", "Open with the character window",
+            "Your bags open when you open the character window (C), and close with it. Bags you already had open stay open.")
+        f:SetHeight(f:GetHeight() + 26)
 
         -- Manual action buttons
         local repairBtn = CreateFrame("Button", nil, f, "BackdropTemplate")
@@ -2515,6 +2550,7 @@ function VB:ToggleSettings(parent)
     if settingsFrame._cbAutoSell then settingsFrame._cbAutoSell:SetChecked(VB:GetConfig("autoSellJunk")) end
     if settingsFrame._cbAutoRepair then settingsFrame._cbAutoRepair:SetChecked(VB:GetConfig("autoRepair")) end
     if settingsFrame._cbGuildRepair then settingsFrame._cbGuildRepair:SetChecked(VB:GetConfig("useGuildRepair")) end
+    if settingsFrame._cbCharOpen then settingsFrame._cbCharOpen:SetChecked(VB:GetConfig("openWithCharacter")) end
 
     -- Position next to bag frame. Default opens to the RIGHT of the bag; if the
     -- bag is near the right screen edge that would push the panel off-screen, so
@@ -2548,6 +2584,49 @@ function VB:ToggleBags()
         VB:OpenBags()
     end
 end
+
+-- The screen changed under an open window (resolution, the game moved to another monitor, UI scale): fit it again
+local fitEv = CreateFrame("Frame")
+fitEv:RegisterEvent("DISPLAY_SIZE_CHANGED")
+fitEv:RegisterEvent("UI_SCALE_CHANGED")
+fitEv:RegisterEvent("PLAYER_REGEN_ENABLED")   -- a fit that combat put off
+fitEv:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_ENABLED" then
+        if not VB._fitAfterCombat then return end
+        VB._fitAfterCombat = nil
+    end
+    C_Timer.After(0.2, function()   -- the new size settles first
+        if bagFrame and bagFrame:IsShown() then VB.FitToScreen(bagFrame) end
+        local bank = _G.VoidBagsBankFrame
+        if bank and bank:IsShown() then VB.FitToScreen(bank) end
+    end)
+end)
+
+-- Open with the character window (CurseForge comment, 2026-12-07: "can I open my bag with my character page"): a
+-- setting, off by default. Bags opened this way close with the character window; bags you had open stay open.
+local charOpened
+local function bagsVisible() return bagFrame and bagFrame:IsShown() and (bagFrame:GetAlpha() or 0) > 0.5 end
+function VB:CharacterShown()
+    if not VB:GetConfig("openWithCharacter") or VB._useBlizzardBags or bagsVisible() then return end
+    charOpened = true
+    VB:OpenBags()
+end
+function VB:CharacterHidden()
+    if not charOpened then return end
+    charOpened = nil
+    VB._openAfterCombat = nil   -- opened in a fight, closed before it ended: don't open after it (Sol 12-07)
+    if bagsVisible() then VB:CloseBags() end
+end
+hooksecurefunc(VB, "CloseBags", function() charOpened = nil end)   -- closed some other way: not ours any more
+local charEv = CreateFrame("Frame")
+charEv:RegisterEvent("PLAYER_LOGIN")
+charEv:SetScript("OnEvent", function()
+    local cf = _G.CharacterFrame
+    if not cf or cf._vbOpenHooked then return end
+    cf._vbOpenHooked = true
+    cf:HookScript("OnShow", function() VB:CharacterShown() end)
+    cf:HookScript("OnHide", function() VB:CharacterHidden() end)
+end)
 
 ----------------------------------------------------------------------
 -- Debounced refresh (combat-safe).
