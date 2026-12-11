@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.9.3] — 2026-12-11
+
+- **Fixed: a second copy of something in Swap Gear or a gear set vanished from your bags.** Every copy of that item went to its tab, so a new drop of the same item could not be found or sold. Now a tab keeps only the copies it uses (Swap Gear one, a set as many as it holds; what you wear counts), and any extra copy shows in the Bags view and sells with a right-click at a vendor. The kept copy is the set's own one (same enchant and random suffix), else an enchanted one; when it's unsure, it keeps the copy rather than offer it for sale. A piece you enchanted after saving the set stays in the set, and the plain copy you loot is the one that sells.
+- **WoW Forever: a Blacksmith Hammer counts as an Engineering tool too.** Engineering recipes need one, so an engineer's hammer now sits in Tools & Class Items and is never sold, like it already was for blacksmiths (the Mithril and Arcanite hammers too).
+
 ## [1.9.2] — 2026-12-08
 
 - **New: drag the bottom row of the bag window to move it** (the row with your bag slots, currencies and gold), no key needed.

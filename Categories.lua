@@ -488,7 +488,9 @@ end
 ----------------------------------------------------------------------
 -- Main categorization function
 ----------------------------------------------------------------------
-function VB:CategorizeItem(bag, slot)
+-- home (optional, from the bag layout): the bag spots that hold Swap Gear / gear set copies; a copy not in it is an
+-- extra one and gets its ordinary category. Without it every copy goes to its tab (and is kept).
+function VB:CategorizeItem(bag, slot, home)
     local info = C_Container.GetContainerItemInfo(bag, slot)
     if not info then return nil end
 
@@ -530,12 +532,13 @@ function VB:CategorizeItem(bag, slot)
     -- a piece of a gear set (GearTabs.lua): its tab shows it; kept like a protected item. Checked before Swap Gear:
     -- a set is the more specific home (the user, 2026-12-07, made a Riding set of the riding pieces in his Swap
     -- Gear), so the Swap Gear tab only holds what's in no set. Out of every set, it's back in Swap Gear.
-    if VB.InGearSet and VB.InGearSet(itemID) then
+    local homeCopy = not home or home[bag .. ":" .. slot]   -- an extra copy (2026-12-08): ordinary, sellable
+    if homeCopy and VB.InGearSet and VB.InGearSet(itemID) then
         markers.protected = true
         return "GearSets", markers
     end
     -- Swap Gear (you put it there): its own tab, kept like a protected item
-    if VB.IsSwap(itemID) then
+    if homeCopy and VB.IsSwap(itemID) then
         markers.protected = true
         return "Swap", markers
     end

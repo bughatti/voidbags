@@ -532,10 +532,18 @@ local function CreateItemButton(parent, bag, slot)
             local info = C_Container.GetContainerItemInfo(self.bag, self.slot)
             local id = info and info.itemID
             if id and not VoidLib.Secrets.IsSecret(id) then
+                -- a Swap Gear / set item: only the copies its tab keeps; an extra copy sells (2026-12-08). Worked
+                -- out NOW from the bags (Codex: the last layout's answer goes stale when the kept copy is equipped or
+                -- moved before the next redraw). Any doubt = kept.
+                local extra = false
+                if VB.HomeCopies and ((VB.InGearSet and VB.InGearSet(id)) or VB.IsSwap(id)) then
+                    local ok, home = pcall(VB.HomeCopies)
+                    extra = ok and type(home) == "table" and not home[self.bag .. ":" .. self.slot] or false
+                end
                 local why = (VB.ToolKept and VB.ToolKept(self.bag, self.slot))
                     or (VoidBagsDB and VoidBagsDB.protected and VoidBagsDB.protected[id] and "protected")
-                    or (VB.InGearSet and VB.InGearSet(id) and "set")   -- a set before Swap Gear (Categories.lua)
-                    or (VB.IsSwap(id) and "swap")
+                    or (not extra and VB.InGearSet and VB.InGearSet(id) and "set")   -- a set before Swap Gear (Categories.lua)
+                    or (not extra and VB.IsSwap(id) and "swap")
                 if why then
                     self:SetAttribute("type2", nil)
                     self._keptBlock = why
@@ -841,12 +849,109 @@ end
 ----------------------------------------------------------------------
 -- Returns the items by category, plus the reagent bag's items on their own: they get the bottom section
 -- (the user, 2026-12-06: "bottom section needs to be regent bag only stuff").
+-- The bag copies that belong in Swap Gear / a gear set: as many as they use (VB.GearSetCopies; Swap Gear keeps one),
+-- less the ones you're wearing. Which copies: the set's own (same item, enchant and random suffix, a worn one using
+-- up its match), then any enchanted copy, then bag order. Any other copy is an ordinary item in the Bags view, so a
+-- second drop of something you keep can be sold (the user, 2026-12-08; Codex: never expose the enchanted one).
+-- -> { ["bag:slot"] = true }
+local function copyKey(link)   -- "itemID:enchant:suffix" (an item link's 1st, 2nd and 7th fields)
+    local s = type(link) == "string" and not VoidLib.Secrets.IsSecret(link) and link:match("item:([%-%d:]+)")
+    if not s then return nil end
+    local f = {}
+    for v in (s .. ":"):gmatch("([^:]*):") do f[#f + 1] = v end
+    return (f[1] or "") .. ":" .. (f[2] or "") .. ":" .. (f[7] or "")
+end
+local function enchanted(link)
+    local e = type(link) == "string" and not VoidLib.Secrets.IsSecret(link) and link:match("item:%-?%d+:(%d*)")
+    return e ~= nil and e ~= false and e ~= "" and e ~= "0"
+end
+local function HomeCopies()
+    local byID = {}
+    for _, bag in ipairs(ALL_BAGS) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            local id = info and info.itemID
+            if id and not VoidLib.Secrets.IsSecret(id) and ((VB.InGearSet and VB.InGearSet(id)) or VB.IsSwap(id)) then
+                byID[id] = byID[id] or {}
+                local list = byID[id]
+                list[#list + 1] = { key = bag .. ":" .. slot, link = C_Container.GetContainerItemLink(bag, slot) }
+            end
+        end
+    end
+    local home = {}
+    for id, list in pairs(byID) do
+        local most, perSet = 0, {}
+        if VB.InGearSet and VB.InGearSet(id) and VB.GearSetCopies then most, perSet = VB.GearSetCopies(id) end
+        -- want: copyKey -> copies of that version, counted inside each set, the most over the sets (the same copy
+        -- saved by two sets can differ in the link's level field; two versions in two sets = both kept)
+        local want = {}
+        for _, links in ipairs(perSet) do
+            local here = {}
+            for _, link in ipairs(links) do
+                local k = copyKey(link)
+                if k then here[k] = (here[k] or 0) + 1 end
+            end
+            for k, c in pairs(here) do if c > (want[k] or 0) then want[k] = c end end
+        end
+        local versions, saved = 0, {}
+        for k, c in pairs(want) do versions = versions + c; saved[k] = true end
+        -- "any copy": what a set uses beyond its listed versions, or Swap Gear's one
+        local generic = math.max(0, most - versions)
+        if VB.IsSwap(id) and versions + generic < 1 then generic = 1 end
+        -- a worn copy uses up its own version's match, else only the "any copy" share (Codex: wearing another
+        -- version must not cost the set's enchanted copy in the bags its place)
+        for inv = 1, 19 do
+            local worn = GetInventoryItemID("player", inv)
+            if worn and not VoidLib.Secrets.IsSecret(worn) and worn == id then
+                local k = copyKey(GetInventoryItemLink("player", inv))
+                if k and (want[k] or 0) > 0 then want[k] = want[k] - 1
+                elseif generic > 0 then generic = generic - 1 end
+            end
+        end
+        -- the sets' own versions from the bags
+        for _, c in ipairs(list) do
+            local k = copyKey(c.link)
+            if k and (want[k] or 0) > 0 then home[c.key] = true; want[k] = want[k] - 1 end
+        end
+        -- what's left (a version not found as such, enchanted since say, plus the "any copy" share): enchanted
+        -- copies first, then bag order. Unsure = kept (hidden in its tab), never shown as sellable.
+        local left = generic
+        for _, c in pairs(want) do left = left + c end
+        for pass = 1, 2 do
+            for _, c in ipairs(list) do
+                if left > 0 and not home[c.key] and (pass == 2 or enchanted(c.link)) then
+                    home[c.key] = true
+                    left = left - 1
+                end
+            end
+        end
+        -- a copy enchanted in a way no set saved is one enchanted after the set was saved: never shown as sellable
+        -- (Codex 12-11: save a set, enchant its piece, loot a plain copy: the plain one matched the saved link and the
+        -- enchanted one was left over). It takes the place of a plain kept copy, which becomes the extra one; with no
+        -- plain one to swap, it is kept as well. A spare enchanted like a saved version stays the sellable spare.
+        for _, c in ipairs(list) do
+            local k = copyKey(c.link)
+            if not home[c.key] and not k then
+                home[c.key] = true   -- no readable link (not loaded yet): unsure = kept (Codex 12-11)
+            elseif not home[c.key] and enchanted(c.link) and not saved[k] then
+                home[c.key] = true
+                for _, p in ipairs(list) do
+                    if home[p.key] and not enchanted(p.link) then home[p.key] = nil; break end
+                end
+            end
+        end
+    end
+    return home
+end
+VB.HomeCopies = HomeCopies   -- (the vendor right-click asks it at the click, see PreClick)
+
 local function CategorizeAllItems()
     wipe(categoryCache)
     local sorted, reagents = {}, {}
     for cat in pairs(VB.CATEGORIES) do
         sorted[cat] = {}
     end
+    local home = HomeCopies()
 
     for _, bag in ipairs(ALL_BAGS) do
         categoryCache[bag] = categoryCache[bag] or {}
@@ -854,7 +959,7 @@ local function CategorizeAllItems()
         for slot = 1, numSlots do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
-                local category, markers = VB:CategorizeItem(bag, slot)
+                local category, markers = VB:CategorizeItem(bag, slot, home)
                 category = category or "Misc"
                 categoryCache[bag][slot] = { category = category, markers = markers or {}, itemID = info.itemID }
                 local list = bag == REAGENT_BAG and reagents or sorted[category]

@@ -120,6 +120,25 @@ function VB.InGearSet(itemID)
     return index[itemID]
 end
 
+-- How many copies of this item the sets keep (the most any one set uses: two of a ring or a dagger = 2), and the
+-- exact links they hold (an enchanted copy is the set's own). A copy beyond that is an ordinary item you can sell
+-- (the user, 2026-12-08: a second drop of something already in a set vanished from the Bags view).
+-- -> copies (the most one set uses), { { link, link }, ... } = each set's links of this item (the caller compares
+-- versions per set)
+function VB.GearSetCopies(itemID)
+    if not itemID or secret(itemID) then return 0, {} end
+    local most, perSet = 0, {}
+    for _, s in ipairs(T.Sets()) do
+        local here = {}
+        for _, link in pairs(s.gear or {}) do
+            if idOf(link) == itemID then here[#here + 1] = link end
+        end
+        if #here > most then most = #here end
+        if #here > 0 then perSet[#perSet + 1] = here end
+    end
+    return most, perSet
+end
+
 local function count(set)
     local n = 0
     for _, s in ipairs(SLOTS) do if set.gear[s[1]] then n = n + 1 end end

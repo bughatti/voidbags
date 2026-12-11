@@ -25,7 +25,7 @@ VoidBags replaces Blizzard's bags with one unified window that sorts every item 
 - **Items you swap in and out stay together** in their own **Swap Gear** tab on the right of the bags, apart from what you loot: riding gloves and boots, stealth gear, anything you pick
 - Click **Swap** in the title bar, **click the items** you want (click one again to take it out), then click **Done**. Nothing moves in your bags; the tab is only how they're shown
 - **Out of your way:** they don't show in the Bags view at all. A search still finds them
-- **Never sold:** Sell Junk and a right-click at a vendor leave them alone. Per character
+- **Never sold:** Sell Junk and a right-click at a vendor leave them alone. A second copy you loot shows in the Bags view and sells like anything else. Per character
 
 ### Gear sets: a tab for each
 - **Boxes on the right edge of the bags:** Bags, PvP, Dungeon, Farming, and **+** for more (a heal set, a tank set...). Click one to see that set
@@ -33,7 +33,7 @@ VoidBags replaces Blizzard's bags with one unified window that sorts every item 
 - **Save worn** makes the set what you're wearing. Or drop an item on the set; it finds the right slot. Right-click a slot to take a piece out
 - **Equip** puts the whole set on (out of combat); click one piece to put just that one on
 - **At the bank:** **Take from bank** moves the set's pieces from your bank into your bags, as many as fit; **Put in bank** moves them out of your bags to free up space (pieces you wear stay on)
-- **Right-click a box** to rename or delete the set. Set pieces in your bags show in their set's tab, not in the Bags view, and are never sold. Per character
+- **Right-click a box** to rename or delete the set. Set pieces in your bags show in their set's tab, not in the Bags view, and are never sold; an extra copy (one more than the set uses) shows in Bags and can be sold. Per character
 
 ### Automatic categories
 Equipment · **Tools & Class Items** (WoW Forever) · **Warband** · **Cosmetic** · **Flasks** · **Potions** · **Food & Drink** · **Camping** (WoW Forever) · **Knowledge** · Consumables · Quest Items · Keys · **Delves** · **Alchemy Mats** · **Cooking Mats** · **Jewelcrafting Mats** · Other Profession Mats · Craftable · Sell / Other Mats · Junk · Miscellaneous
