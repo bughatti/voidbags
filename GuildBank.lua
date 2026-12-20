@@ -249,6 +249,8 @@ local function RenderTab(tab, noSnapshot)
     if not guildFrame then return end
     local grid = guildFrame.grid
     local filter = searchText ~= "" and searchText:lower() or nil
+    local IF = VB.ItemFind
+    local terms = filter and IF and IF.Terms(filter)
 
     for slot = 1, SLOTS_PER_TAB do
         local btn = slotButtons[slot]
@@ -284,7 +286,11 @@ local function RenderTab(tab, noSnapshot)
             local a = 1
             if filter then
                 local name = ItemNameFromLink(link)
-                a = (name and name:lower():find(filter, 1, true)) and 1 or 0.2
+                local hit = name and name:lower():find(filter, 1, true)
+                if not hit and terms and link then
+                    hit = IF.Match(terms, filter, name, tonumber(link:match("item:(%d+)")), link, true)
+                end
+                a = hit and 1 or 0.2
             end
             btn.icon:SetAlpha(a)
             btn.count:SetAlpha(a)

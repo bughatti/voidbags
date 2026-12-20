@@ -1442,6 +1442,8 @@ ApplySearch = function(text)
     end
 
     text = text:lower()
+    local IF = VB.ItemFind   -- type, slot, bag size and tooltip words (ItemFind.lua)
+    local terms = IF and IF.Terms(text)
     for catKey, btns in pairs(sectionButtons) do
         local anyMatch = false
         for _, btn in ipairs(btns) do
@@ -1452,7 +1454,8 @@ ApplySearch = function(text)
                 -- and works for Keystones/dynamic items that don't resolve via
                 -- GetItemInfoInstant.
                 local name = link and link:match("%[(.-)%]") or ""
-                if name and name:lower():find(text, 1, true) then
+                if name:lower():find(text, 1, true)
+                    or (terms and IF.Match(terms, text, name, C_Container.GetContainerItemID(btn.bag, btn.slot), link, true)) then
                     btn.icon:SetDesaturated(false)
                     btn:SetAlpha(1)
                     anyMatch = true
@@ -1626,6 +1629,8 @@ VB.SALVAGE_SPELLS = {
     { id = 51005, name = "Milling",     how = "Click, then click a stack of herbs to mill it into pigments." },
     { id = 31252, name = "Prospecting", how = "Click, then click a stack of ore to prospect it for gems." },
     { id = 1804,  name = "Pick Lock",   how = "Click, then click a lockbox to open it." },
+    -- WoW Forever mages (Comprehension, class skill line 3012; 1296017 is the spellbook spell, ClassMask 128)
+    { id = 1296017, name = "Comprehend Scroll", how = "Click, then click an untranslated scroll in your bags to read it." },
 }
 
 -- Global IsPlayerSpell only exists via the deprecation fallbacks (loadDeprecationFallbacks).

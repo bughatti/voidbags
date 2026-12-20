@@ -96,9 +96,25 @@ function T.Sets()
     VoidBagsCharDB = VoidBagsCharDB or {}
     local s = VoidBagsCharDB.gearSets
     if type(s) ~= "table" then
-        -- the three the user asked for; + adds more (a heal set, a tank set...)
-        s = { { name = "PvP", gear = {} }, { name = "Dungeon", gear = {} }, { name = "Farming", gear = {} } }
+        -- the three the user asked for, and Raid (12-14); + adds more (a heal set, a tank set...)
+        s = { { name = "PvP", gear = {} }, { name = "Dungeon", gear = {} }, { name = "Raid", gear = {} },
+              { name = "Farming", gear = {} } }
         VoidBagsCharDB.gearSets = s
+        VoidBagsCharDB.raidTab = true
+    elseif not VoidBagsCharDB.raidTab then
+        -- 2026-12-14 (the user: Raid on VoidSequencer's activity switch "and have a gear tab also"): characters made
+        -- before get a Raid tab once, after Dungeon (or at the end); one deleted later stays deleted
+        VoidBagsCharDB.raidTab = true
+        local has, after = false, nil
+        for i, set in ipairs(s) do
+            if type(set) == "table" and type(set.name) == "string" then
+                if set.name:lower() == "raid" then has = true end
+                if set.name == "Dungeon" then after = i end
+            end
+        end
+        if not has and #s < MAX_SETS then
+            table.insert(s, (after or #s) + 1, { name = "Raid", gear = {} })
+        end
     end
     return s
 end

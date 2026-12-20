@@ -450,6 +450,8 @@ local function ApplyBankSearch(text)
         return
     end
     text = text:lower()
+    local IF = VB.ItemFind
+    local terms = IF and IF.Terms(text)
     for catKey, btns in pairs(bankSectionButtons) do
         local anyMatch = false
         for _, btn in ipairs(btns) do
@@ -458,7 +460,8 @@ local function ApplyBankSearch(text)
                 -- Parse name from link to avoid stricter C_Item.GetItemNameByID
                 -- signature in 12.0.X — also works for Keystones/dynamic items.
                 local name = link and link:match("%[(.-)%]") or ""
-                if name and name:lower():find(text, 1, true) then
+                if name:lower():find(text, 1, true)
+                    or (terms and IF.Match(terms, text, name, C_Container.GetContainerItemID(btn.bag, btn.slot), link, true)) then
                     btn.icon:SetDesaturated(false)
                     btn:SetAlpha(1)
                     anyMatch = true
@@ -1905,11 +1908,13 @@ do
         view.title:SetText(VB.C_CYAN .. src.label .. "|r  " .. VB.C_DIM .. "as of " .. ago(src.time) .. "|r")
         -- merge stacks of the same item, then group by item type
         local q = filter and filter:GetText():lower() or ""
+        local IF = VB.ItemFind
+        local terms = IF and q ~= "" and IF.Terms(q)
         local merged, order = {}, {}
         for _, it in ipairs(src.items) do
             if it.id then
                 local name = it.name or C_Item.GetItemNameByID(it.id) or ""
-                if q == "" or name:lower():find(q, 1, true) then
+                if q == "" or name:lower():find(q, 1, true) or (terms and IF.Match(terms, q, name, it.id, it.link, true)) then
                     local m = merged[it.id]
                     if not m then
                         m = { id = it.id, link = it.link, name = name, quality = it.quality, count = 0 }

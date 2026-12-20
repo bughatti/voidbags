@@ -19,7 +19,7 @@ VoidBags replaces Blizzard's bags with one unified window that sorts every item 
 - **Currencies next to your gold**: Coffer Keys and Key Shards (with this week's progress), this season's upgrade crests, plus anything you've set to "Show on Backpack". Hover for details
 - **Bag swapping** — drag a bag onto the bag bar to equip it, drag it out to remove it
 - **Settings** behind the gear icon in the title bar
-- **Disenchant, Milling, Prospecting and Pick Lock buttons** next to the title — only the ones your character knows. Click the button, then the item
+- **Disenchant, Milling, Prospecting, Pick Lock and (WoW Forever mages) Comprehend Scroll buttons** next to the title — only the ones your character knows. Click the button, then the item
 
 ### Swap Gear: your own tab
 - **Items you swap in and out stay together** in their own **Swap Gear** tab on the right of the bags, apart from what you loot: riding gloves and boots, stealth gear, anything you pick

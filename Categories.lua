@@ -938,9 +938,12 @@ end
 function VB:SearchAllCharacters(searchText)
     local results = {}
     searchText = searchText:lower()
+    local IF = VB.ItemFind
+    local terms = IF and IF.Terms(searchText)
     for key, data in pairs(VoidBagsDB.characters or {}) do
         for _, item in ipairs(data.bags or {}) do
-            if item.name and item.name:lower():find(searchText, 1, true) then
+            if item.name and (item.name:lower():find(searchText, 1, true)
+                or (terms and IF.Match(terms, searchText, item.name, item.id, item.link, true))) then
                 results[#results + 1] = {
                     character = VB:CharacterLabel(key, data),
                     class = data.class,

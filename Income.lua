@@ -114,8 +114,12 @@ end
 
 function I:Reset()
     local e = store()
-    archive(e.current)
+    local old = e.current
+    archive(old)
     e.current = newSession()
+    -- the rep you're working on stays on the box, counted from zero
+    local r = old and old.repNow and old.rep and old.rep[old.repNow]
+    if r then e.current.repNow, e.current.rep = old.repNow, { [old.repNow] = { n = 0, g = 0, a0 = 0, t = r.t } } end
     self:Update()
 end
 
@@ -415,7 +419,122 @@ local rewards = {}   -- item IDs the quest being turned in can give (its reward 
 local rewardsUntil   -- the list is for one turn-in: dropped WINDOW seconds after it (Sol: not a later quest's)
 local lastCoin       -- the last coin counted outside a loot window: { t, c, s, src, map }
 I._loot = loot
+
+----------------------------------------------------------------------
+-- The reputation you're farming (the user, 2026-12-19: "i'd like it to auto detect ... if you're in an area and you're
+-- killing a lot of them, it should just detect what reputation you're working on"). FACTION_STANDING_CHANGED gives the
+-- faction and its new total (measured 12-19: 510, 7933 -> 7943 -> 7954). A faction that goes up REP_HITS times in
+-- REP_WINDOW seconds is what you're farming; the one going up most often wins. A quest's rep doesn't count towards that
+-- (it gives rep to whoever the quest is for) unless it's the same quest again: turn-ins are rep farming too.
+----------------------------------------------------------------------
+local REP_HITS, REP_WINDOW, REP_GONE = 3, 600, 900     -- and off the box after REP_GONE seconds without a gain
+local standing = {}      -- faction -> last known total
+local hits = {}          -- faction -> the times it went up lately
+local turnedIn = {}      -- quest -> times turned in since login
+local repQueue, repeatAt = nil, -100
+
+function I.FactionData(id)
+    if not (C_Reputation and C_Reputation.GetFactionDataByID) then return nil end
+    local ok, d = pcall(C_Reputation.GetFactionDataByID, id)
+    if not (ok and type(d) == "table") or secret(d.currentStanding) or type(d.currentStanding) ~= "number" then return nil end
+    return d
+end
+
+-- where you start from, so the first kill already counts (a collapsed group in the rep window isn't listed: its first
+-- gain only tells us the total)
+local function seedStandings()
+    local n = C_Reputation and C_Reputation.GetNumFactions and C_Reputation.GetNumFactions() or 0
+    if type(n) ~= "number" or secret(n) then return end
+    for i = 1, n do
+        local ok, d = pcall(C_Reputation.GetFactionDataByIndex, i)
+        if ok and type(d) == "table" and d.factionID and not secret(d.currentStanding) and type(d.currentStanding) == "number"
+            and (not d.isHeader or d.isHeaderWithRep) and not standing[d.factionID] then
+            standing[d.factionID] = d.currentStanding
+        end
+    end
+end
+I._SeedStandings = seedStandings
+
+-- the rep on the box: its faction and this session's row, or nil
+function I:Rep()
+    local s = self:Session()
+    local r = s.repNow and s.rep and s.rep[s.repNow]
+    if not r or time() - (r.t or 0) > REP_GONE then return nil end
+    return s.repNow, r, s
+end
+
+local function countRep()
+    local queue = repQueue or {}
+    repQueue = nil
+    local now, t = time(), clock()
+    local s = I:Session()
+    s.rep = s.rep or {}
+    for _, q in ipairs(queue) do
+        local r = s.rep[q.id] or { n = 0, g = 0, a0 = s.active, t = now }
+        s.rep[q.id] = r
+        r.n, r.g, r.t = r.n + 1, r.g + q.d, now
+        -- a quest handed in around the same moment (either order) gave it, unless that quest is a repeat
+        local fromQuest = math.abs(q.t - questAt) <= WINDOW and math.abs(q.t - repeatAt) > WINDOW
+        if not fromQuest then
+            local h = hits[q.id] or {}
+            hits[q.id] = h
+            h[#h + 1] = t
+        end
+    end
+    local best, bn
+    for id, h in pairs(hits) do
+        while h[1] and t - h[1] > REP_WINDOW do table.remove(h, 1) end
+        if #h >= REP_HITS and s.rep[id] then
+            -- as often: the one it moves most (a kill can give a little to a second faction), then the lower id
+            local better = not best or #h > bn or (#h == bn and (s.rep[id].g > s.rep[best].g
+                or (s.rep[id].g == s.rep[best].g and id < best)))
+            if better then best, bn = id, #h end
+        end
+    end
+    local cur = I:Rep()
+    if best and best ~= cur and (not cur or bn > #(hits[cur] or {})) then s.repNow = best end
+    I:Update()
+end
+
+function I:OnStanding(id, total)
+    if secret(id) or secret(total) or type(id) ~= "number" or type(total) ~= "number" then return end
+    local was = standing[id]
+    standing[id] = total
+    if not was or total <= was then return end
+    if not repQueue then
+        repQueue = {}
+        -- a moment later: the quest that gave it may only now be reported, and several factions come at once
+        if C_Timer and C_Timer.After then C_Timer.After(0.5, countRep) end
+    end
+    repQueue[#repQueue + 1] = { id = id, d = total - was, t = clock() }
+end
+
+-- Standing in a letter or two + how far into it: "F 3713/6000"
+local LETTER = { "HA", "HO", "UN", "N", "F", "H", "R", "E" }   -- hated, hostile, unfriendly, neutral ... exalted
+function I.RepText(id)
+    local d = I.FactionData(id)
+    if not d then return nil end
+    local have, need = d.currentStanding - (d.currentReactionThreshold or 0), (d.nextReactionThreshold or 0) - (d.currentReactionThreshold or 0)
+    local letter = LETTER[d.reaction or 0] or "?"
+    local major = C_MajorFactions and C_MajorFactions.GetMajorFactionData and C_Reputation.IsMajorFaction
+        and C_Reputation.IsMajorFaction(id) and C_MajorFactions.GetMajorFactionData(id)
+    if major then
+        letter, have, need = "L" .. (major.renownLevel or 0), major.renownReputationEarned or 0, major.renownLevelThreshold or 0
+    end
+    local text = need > 0 and ("%s %d/%d"):format(letter, have, need) or letter
+    local c = not major and FACTION_BAR_COLORS and FACTION_BAR_COLORS[d.reaction]
+    -- the letter in the standing's colour, the numbers white: all of it dark green was hard to read (12-19)
+    if c then
+        local rest = text:sub(#letter + 1)
+        local function up(v) return math.floor((v + (1 - v) * 0.4) * 255) end      -- lighter: small letters on dark
+        text = ("|cff%02x%02x%02x%s|r%s"):format(up(c.r), up(c.g), up(c.b), letter, rest)
+    end
+    return text, d, have, need, major
+end
+
 function I._ResetState()
+    wipe(standing); wipe(hits); wipe(turnedIn)
+    repQueue, repeatAt = nil, -100
     loot.open, loot.closed, loot.src, loot.coinSrc = false, -100, nil, nil
     wipe(loot.items); wipe(held); wipe(rewards)
     questAt, gatherAt, questMoney, rewardsUntil, lastCoin = -100, -100, nil, nil, nil
@@ -537,9 +656,15 @@ function I:OnEvent(event, ...)
             rewardsUntil = questAt + WINDOW
             self:FlushHeld()
         end
+    elseif event == "FACTION_STANDING_CHANGED" then
+        self:OnStanding(...)
     elseif event == "QUEST_TURNED_IN" then
-        local _, _, money = ...
+        local qid, _, money = ...
         questAt = clock()
+        if type(qid) == "number" and not secret(qid) then
+            turnedIn[qid] = (turnedIn[qid] or 0) + 1
+            repeatAt = turnedIn[qid] > 1 and questAt or -100
+        end
         isReward(0)   -- an earlier quest's list expires first (Sol), the reward page's stays
         rewardsUntil = questAt + WINDOW
         money = type(money) == "number" and not secret(money) and money > 0 and money or nil
@@ -636,13 +761,38 @@ local HOW = {
     vendor = "|cff8c8c9evendor|r",
 }
 
+local STAND = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+function I:RepTooltip(tt)
+    local id, r, s = self:Rep()
+    if not id then return end
+    local _, d, have, need, major = I.RepText(id)
+    if not d then return end
+    local num = BreakUpLargeNumbers or tostring
+    local stand = major and ("Renown " .. (major.renownLevel or 0))
+        or _G["FACTION_STANDING_LABEL" .. (d.reaction or 0)] or STAND[d.reaction or 0] or ""
+    tt:AddDoubleLine(d.name, stand .. (need > 0 and ("  %s / %s"):format(num(have), num(need)) or ""), 1, 0.82, 0, 1, 1, 1)
+    local rate = r.g > 0 and I.Rate(r.g, (s.active or 0) - (r.a0 or 0))
+    if r.g > 0 then
+        tt:AddDoubleLine("Rep this session", "+" .. num(r.g) .. (rate and ("  (" .. num(math.floor(rate)) .. "/hr)") or ""),
+            0.8, 0.8, 0.8, 1, 1, 1)
+    end
+    if rate and rate > 0 and need > have and (major or (d.reaction or 0) < 8) then
+        local nxt = major and "next level" or _G["FACTION_STANDING_LABEL" .. (d.reaction + 1)] or STAND[d.reaction + 1]
+        tt:AddDoubleLine(num(need - have) .. " to " .. nxt, ("about %d min at this pace"):format(math.ceil((need - have) / rate * 60)),
+            0.8, 0.8, 0.8, 1, 1, 1)
+    end
+    tt:AddLine(" ")
+end
+
 function I:FillTooltip(tt)
     local s = self:Session()
     tt:AddLine("VoidBags income — this session", 0, 0.78, 1)
     if s.worth <= 0 and s.active <= 0 then
+        self:RepTooltip(tt)
         tt:AddLine("Nothing earned yet. Loot, coin and quest rewards count from here.", 0.7, 0.7, 0.7, true)
         return
     end
+    self:RepTooltip(tt)
     local rw, rc = I.Rate(s.worth, s.active), I.Rate(s.cash, s.active)
     tt:AddDoubleLine("Worth if you sell it all", I.Money(s.worth) .. (rw and ("  (" .. I.Money(rw) .. "/hr)") or ""),
         0.8, 0.8, 0.8, 1, 1, 1)
@@ -753,6 +903,10 @@ local function buildBox()
     f.top:SetPoint("TOP", 0, -5)
     f.bottom = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.bottom:SetPoint("TOP", f.top, "BOTTOM", 0, -3)
+    f.rep = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")     -- beside the gold: no extra row
+    f.rep:SetPoint("LEFT", f.top, "RIGHT", 8, 0)
+    f.bar = f:CreateTexture(nil, "ARTWORK")      -- how far into this standing, along the bottom edge
+    f.bar:SetPoint("BOTTOMLEFT", 1, 1); f.bar:SetHeight(2)
     if VB.Move then VB.Move(f, { db = function() return VoidBagsDB end, key = "income" }) end
     f:Hide()
     return f
@@ -770,7 +924,25 @@ function I:Update()
     local rate = I.Rate(s.worth, s.active)
     box.top:SetText(I.Money(s.worth))
     box.bottom:SetText((rate and (I.Money(rate) .. "/hr") or "—/hr") .. ("  ·  %d min"):format(minutes(s.active)))
-    box:SetWidth(math.max(110, box.top:GetStringWidth() + 24, box.bottom:GetStringWidth() + 24))
+    -- the rep you're farming, on the gold's own line (both stay centred)
+    local id = self:Rep()
+    local rep, rd, have, need
+    if id then rep, rd, have, need = I.RepText(id) end
+    rep = rep or ""
+    box.rep:SetText(rep)
+    local side = rep ~= "" and box.rep:GetStringWidth() + 8 or 0
+    box.top:ClearAllPoints()
+    box.top:SetPoint("TOP", -side / 2, -5)
+    box.bottom:ClearAllPoints()
+    box.bottom:SetPoint("TOP", 0, -8 - (box.top:GetStringHeight() or 12))
+    box:SetWidth(math.max(110, box.top:GetStringWidth() + side + (side > 0 and 14 or 24), box.bottom:GetStringWidth() + 24))
+    local part = rd and need and need > 0 and math.max(0, math.min(1, have / need)) or 0
+    box.bar:SetShown(part > 0)
+    if part > 0 then
+        local c = FACTION_BAR_COLORS and FACTION_BAR_COLORS[rd.reaction]
+        box.bar:SetColorTexture(c and c.r or 0, c and c.g or 0.78, c and c.b or 1, 1)
+        box.bar:SetWidth(math.max(1, (box:GetWidth() - 2) * part))
+    end
     box:Show()
 end
 
@@ -808,12 +980,14 @@ end
 if CreateFrame then
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_LOGIN", "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "QUEST_TURNED_IN", "LOOT_READY",
-                         "LOOT_OPENED", "LOOT_CLOSED", "PLAYER_REGEN_DISABLED", "QUEST_COMPLETE", "QUEST_LOOT_RECEIVED" }) do
+                         "LOOT_OPENED", "LOOT_CLOSED", "PLAYER_REGEN_DISABLED", "QUEST_COMPLETE", "QUEST_LOOT_RECEIVED",
+                         "FACTION_STANDING_CHANGED" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player")
     ev:SetScript("OnEvent", function(_, event, ...)
         if event == "PLAYER_LOGIN" then
+            seedStandings()
             I:Update()   -- a session from before a /reload carries on
             return
         end

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0 — 2026-12-20
+
+- **The gold-per-hour box shows the reputation you're farming.** Kill a few mobs that give rep and it appears next to the gold by itself, like "F 3713/6000" (UN unfriendly, N neutral, F friendly, H honored, R revered, E exalted). It switches when you move on to another faction and goes away when you stop. Hover for the faction, your rep per hour and the time to the next standing.
+- **Search by what an item is, not only its name:** "18 slot bag", "16+ slot", "leather boots", "trinket" or anything on the tooltip ("agility", "mana") now works in your bags, bank, guild bank and the search over your other characters.
+
+- **New for WoW Forever mages: a Comprehend Scroll button** next to the VoidBags title, beside Pick Lock and Disenchant. Click it, then click an untranslated scroll in your bags to read it. Only mages who know Comprehend Scroll see it.
+
 ## [1.9.3] — 2026-12-11
 
 - **Fixed: a second copy of something in Swap Gear or a gear set vanished from your bags.** Every copy of that item went to its tab, so a new drop of the same item could not be found or sold. Now a tab keeps only the copies it uses (Swap Gear one, a set as many as it holds; what you wear counts), and any extra copy shows in the Bags view and sells with a right-click at a vendor. The kept copy is the set's own one (same enchant and random suffix), else an enchanted one; when it's unsure, it keeps the copy rather than offer it for sale. A piece you enchanted after saving the set stays in the set, and the plain copy you loot is the one that sells.
