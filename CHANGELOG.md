@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.1 — 2026-12-20
+
+- **Fixed: the tabs on the right (Bags, Swap Gear, PvP, Dungeon, Raid, Farming) were half off the screen** for anyone who had never moved the bag window. It now opens with room for them. If you already moved your bags, they stay where you put them.
+
 ## 1.10.0 — 2026-12-20
 
 - **The gold-per-hour box shows the reputation you're farming.** Kill a few mobs that give rep and it appears next to the gold by itself, like "F 3713/6000" (UN unfriendly, N neutral, F friendly, H honored, R revered, E exalted). It switches when you move on to another faction and goes away when you stop. Hover for the faction, your rep per hour and the time to the next standing.

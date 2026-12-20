@@ -1781,7 +1781,7 @@ local function CreateBagFrame()
 
     local f = CreateFrame("Frame", "VoidBagsFrame", UIParent, "BackdropTemplate")
     f:SetSize(520, 600)
-    f:SetPoint("RIGHT", UIParent, "RIGHT", -20, 0)
+    f:SetPoint("RIGHT", UIParent, "RIGHT", -68, 0)   -- room for the side tabs (GearTabs.lua, 48 wide): -20 cut them off (retail 12-20)
     f:SetFrameStrata("HIGH")
     f:SetFrameLevel(100)
     -- toplevel: Raise() only reorders toplevel frames, and toplevel Void windows drew over the
